@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Myra's Quest — Math &amp; UIL Spelling</title>
+<title>Myra's Quest — Math, Tables &amp; UIL Spelling</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -28,10 +28,10 @@
     background: radial-gradient(circle at top left, #eef2ff 0%, #fdf2f8 45%, #f0fdfa 100%);
     color: var(--ink);
     min-height: 100vh;
-    padding-bottom: 40px;
+    padding-bottom: 44px;
   }
   h1, h2, h3, .brand { font-family: 'Fredoka', 'Inter', sans-serif; }
-  .wrap { max-width: 920px; margin: 0 auto; padding: 14px; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 14px; }
   .card {
     background: var(--card);
     border: 2px solid var(--bdr);
@@ -49,6 +49,7 @@
     color: #fff; background: linear-gradient(135deg, var(--pri), var(--pri2));
     box-shadow: 0 6px 16px rgba(99, 102, 241, 0.25);
     transition: transform .12s ease, opacity .12s ease;
+    text-decoration: none;
   }
   .btn:hover { transform: translateY(-1px); }
   .btn:active { transform: translateY(1px); }
@@ -64,13 +65,14 @@
     display: inline-flex; align-items: center; gap: 5px;
     padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
     background: #f1f5f9; color: #334155; border: 1.5px solid #e2e8f0; cursor: pointer;
+    transition: all .12s ease;
   }
   .chip.on { background: #e0e7ff; color: #3730a3; border-color: #818cf8; }
   .bar { height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; position: relative; }
   .bar > i {
     display: block; height: 100%; border-radius: 999px;
     background: linear-gradient(90deg, #6366f1, #ec4899, #f59e0b);
-    transition: width .6s cubic-bezier(.22, 1, .36, 1);
+    transition: width .5s cubic-bezier(.22, 1, .36, 1);
   }
   .math-display {
     width: 100%;
@@ -112,10 +114,14 @@
   }
   .key-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #cbd5e1; }
   .key-btn.del { background: #fef2f2; color: #b91c1c; border-color: #fecaca; box-shadow: 0 3px 0 #fca5a5; }
-  .key-btn.go { background: linear-gradient(135deg, #10b981, #059669); color: #fff; border-color: #059669; box-shadow: 0 3px 0 #047857; }
-  #confetti {
-    position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  .recite-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px; border-radius: 16px; border: 2px solid #e2e8f0;
+    background: #fff; cursor: pointer; transition: all .15s ease;
   }
+  .recite-row.active { border-color: #6366f1; background: #eef2ff; transform: scale(1.01); }
+  .recite-row.done { border-color: #6ee7b7; background: #ecfdf5; }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 9999; }
   .toast {
     position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
     background: #1e293b; color: #fff; padding: 12px 20px; border-radius: 999px;
@@ -141,33 +147,39 @@
 
 <script>
 // ============================================================================
-//  MYRA'S QUEST — Single-File App (Math TEKS + 600-Word UIL Spelling + Rewards)
+//  MYRA'S QUEST — Single-File Offline App
 // ============================================================================
 
-const STORAGE_KEY = 'myras_quest_v2';
+const STORAGE_KEY = 'myras_quest_v3';
 const UIL_FINAL_DATE = new Date('2027-02-28T23:59:59');
+const DEFAULT_PARENT_EMAIL = 'aspvkp@gmail.com';
 
-// Safe DOM helper
 const $ = (sel) => document.querySelector(sel);
-const todayStr = () => {
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+
+function todayStr(offsetDays = 0) {
   const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-};
-const shuffle = (arr) => {
+}
+
+function shuffle(arr) {
   const a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
-};
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-}[c]));
+}
 
-// Toast notification (never uses alert/confirm)
+function randInt(a, b) {
+  return Math.floor(Math.random() * (b - a + 1)) + a;
+}
+
 let toastTimer = null;
-function toast(msg, ms = 2600) {
+function toast(msg, ms = 2800) {
   const root = $('#toast-root');
   if (!root) return;
   root.innerHTML = `<div class="toast">${esc(msg)}</div>`;
@@ -245,15 +257,11 @@ const UIL_BASE_WORDS = [
   "grumble","grumpy","guard","guess","guest","guide","guilt","guitar","gull","gully",
   "gutter","habit","hammer","hamster","handle","hanger","happen","happy","harbor","hardy"
 ];
-
-// Ensure exact 600 unique UIL words
 const UIL_WORDS = UIL_BASE_WORDS.slice(0, 600);
-while (UIL_WORDS.length < 600) {
-  UIL_WORDS.push('scholar' + (UIL_WORDS.length + 1));
-}
+while (UIL_WORDS.length < 600) UIL_WORDS.push('scholar' + (UIL_WORDS.length + 1));
 
 // ============================================================================
-//  DEFAULT STATE & PERSISTENCE
+//  STATE & PERSISTENCE
 // ============================================================================
 function defaultState() {
   return {
@@ -263,51 +271,64 @@ function defaultState() {
     streak: 0,
     lastDay: '',
     pin: '1234',
+    parentEmail: DEFAULT_PARENT_EMAIL,
+    diff: {
+      mode: 'auto',         // 'auto' | 'medium' | 'hard' | 'very_hard'
+      startLevel: 'medium', // 'medium'
+      rampDays: 24,         // 14 | 24 | 30 | 'uil'
+      startDate: todayStr()
+    },
     rw: {
       pts: 0,
       goal: 'Ice Cream & Movie Night!',
-      awarded: {}, // { 'YYYY-MM-DD': true }
-      hist: []     // [ { date, goal, ptsUsed } ]
+      awarded: {},
+      hist: []
     },
     hw: {
       mathTarget: 10,
       brainTarget: 3,
       spellTarget: 25,
-      log: {} // { 'YYYY-MM-DD': { math: {c, ok}, brain: {c, ok}, spell: {c, ok} } }
+      tablesTarget: 3, // tables recited per day
+      log: {}
+    },
+    tables: {
+      dayOffset: 0,
+      batchSize: 3, // 2..5 tables per day
+      recited: {},  // { 't-m': true } for t=1..20, m=1..10
+      quizBest: {}  // { t: score }
     },
     sp: {
       round: 1,
-      dayIdx: 0, // 0..23
+      dayIdx: 0,
       voiceWait: 4000,
-      roundsDone: [], // [ { round, date, words } ]
-      missAll: {},    // { word: count }
+      roundsDone: [],
+      missAll: {},
       lastAdv: ''
-    },
-    talkLog: []
+    }
   };
 }
 
 let S = defaultState();
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('myras_quest_v2');
     if (raw) {
-      const parsed = JSON.parse(raw);
-      S = Object.assign(defaultState(), parsed);
-      S.rw = Object.assign(defaultState().rw, parsed.rw || {});
-      S.hw = Object.assign(defaultState().hw, parsed.hw || {});
-      S.sp = Object.assign(defaultState().sp, parsed.sp || {});
+      const p = JSON.parse(raw);
+      const d = defaultState();
+      S = Object.assign(d, p);
+      S.diff = Object.assign(d.diff, p.diff || {});
+      S.rw = Object.assign(d.rw, p.rw || {});
+      S.hw = Object.assign(d.hw, p.hw || {});
+      S.tables = Object.assign(d.tables, p.tables || {});
+      S.sp = Object.assign(d.sp, p.sp || {});
+      if (!S.parentEmail) S.parentEmail = DEFAULT_PARENT_EMAIL;
     }
   } catch (e) {
-    console.warn('Could not load saved state:', e);
+    console.warn('State load warning:', e);
   }
 }
 function saveState() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
-  } catch (e) {
-    console.warn('Could not save state:', e);
-  }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch (e) {}
 }
 loadState();
 
@@ -316,14 +337,66 @@ function ensureTodayLog(day = todayStr()) {
     S.hw.log[day] = {
       math: { c: 0, ok: 0 },
       brain: { c: 0, ok: 0 },
-      spell: { c: 0, ok: 0 }
+      spell: { c: 0, ok: 0 },
+      tables: { c: 0, ok: 0 }
     };
   }
-  return S.hw.log[day];
+  const L = S.hw.log[day];
+  if (!L.tables) L.tables = { c: 0, ok: 0 };
+  return L;
 }
 
 // ============================================================================
-//  CONFETTI ENGINE
+//  DIFFICULTY PROGRESSION ENGINE (Medium -> Harder as days progress)
+// ============================================================================
+function getEffectiveDifficulty() {
+  const mode = (S.diff && S.diff.mode) || 'auto';
+  const daysToEnd = Math.max(0, Math.ceil((UIL_FINAL_DATE - new Date()) / 86400000));
+
+  if (mode === 'medium') {
+    return { key: 'medium', label: 'Medium', tier: 1, progress: 0, multiplier: 1.0, daysElapsed: 0, rampTotal: 24, reason: 'Locked to Medium' };
+  }
+  if (mode === 'hard') {
+    return { key: 'hard', label: 'Hard', tier: 2, progress: 0.65, multiplier: 1.35, daysElapsed: 0, rampTotal: 24, reason: 'Locked to Hard' };
+  }
+  if (mode === 'very_hard') {
+    return { key: 'very_hard', label: 'Very Hard', tier: 3, progress: 1, multiplier: 1.75, daysElapsed: 0, rampTotal: 24, reason: 'Locked to Very Hard Challenge' };
+  }
+
+  // Auto-Progress: Medium -> Hard -> Very Hard
+  const start = new Date((S.diff.startDate || todayStr()) + 'T00:00:00');
+  const now = new Date();
+  const daysElapsed = Math.max(0, Math.floor((now - start) / 86400000));
+
+  let progress = 0;
+  let rampTotal = 24;
+  let reason = '';
+
+  if (S.diff.rampDays === 'uil') {
+    const totalWindow = Math.max(1, Math.ceil((UIL_FINAL_DATE - start) / 86400000));
+    rampTotal = totalWindow;
+    progress = Math.min(1, Math.max(0, daysElapsed / totalWindow));
+    reason = `Auto (UIL Feb 28 countdown: Day ${daysElapsed}/${totalWindow})`;
+  } else {
+    rampTotal = Math.max(1, Number(S.diff.rampDays) || 24);
+    progress = Math.min(1, Math.max(0, daysElapsed / rampTotal));
+    reason = `Auto (${rampTotal}-day ramp: Day ${daysElapsed}/${rampTotal})`;
+  }
+
+  let key = 'medium', label = 'Medium', tier = 1, multiplier = 1.0;
+  if (progress >= 0.72) {
+    key = 'very_hard'; label = 'Very Hard'; tier = 3; multiplier = 1.75;
+  } else if (progress >= 0.30) {
+    key = 'hard'; label = 'Hard'; tier = 2; multiplier = 1.35;
+  } else {
+    key = 'medium'; label = 'Medium'; tier = 1; multiplier = 1.0 + progress * 0.6;
+  }
+
+  return { key, label, tier, progress, multiplier: Number(multiplier.toFixed(2)), daysElapsed, rampTotal, daysToEnd, reason };
+}
+
+// ============================================================================
+//  CONFETTI & SPEECH
 // ============================================================================
 function launchConfetti(count = 90) {
   const cv = $('#confetti');
@@ -347,9 +420,7 @@ function launchConfetti(count = 90) {
     frame++;
     ctx.clearRect(0, 0, cv.width, cv.height);
     parts.forEach(p => {
-      p.x += p.vx;
-      p.y += p.vy;
-      p.rot += p.vr;
+      p.x += p.vx; p.y += p.vy; p.rot += p.vr;
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate((p.rot * Math.PI) / 180);
@@ -357,31 +428,35 @@ function launchConfetti(count = 90) {
       ctx.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 1.4);
       ctx.restore();
     });
-    if (frame < 130) {
-      requestAnimationFrame(tick);
-    } else {
-      ctx.clearRect(0, 0, cv.width, cv.height);
-    }
+    if (frame < 120) requestAnimationFrame(tick);
+    else ctx.clearRect(0, 0, cv.width, cv.height);
   }
   requestAnimationFrame(tick);
 }
 
-// ============================================================================
-//  TEXT-TO-SPEECH & VOICE RECOGNITION
-// ============================================================================
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 let activeRec = null;
 let silenceTimer = null;
+let reciteTimer = null;
+let recitePaused = false;
 
-function speak(text, rate = 0.92) {
+function speak(text, rate = 0.94, onEnd = null) {
   try {
-    if (!('speechSynthesis' in window)) return;
+    if (!('speechSynthesis' in window)) { if (onEnd) onEnd(); return; }
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(String(text));
     u.lang = 'en-US';
     u.rate = rate;
+    if (onEnd) u.onend = onEnd;
     window.speechSynthesis.speak(u);
-  } catch (e) {}
+  } catch (e) { if (onEnd) onEnd(); }
+}
+
+function stopReciteAudio() {
+  clearTimeout(reciteTimer);
+  reciteTimer = null;
+  recitePaused = false;
+  try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
 }
 
 function stopVoice() {
@@ -394,14 +469,25 @@ function stopVoice() {
 }
 
 // ============================================================================
-//  REWARD TRACKER (100 POINTS)
+//  REWARDS (100-POINT TRACKER)
 // ============================================================================
+function getDailyTablesAssigned() {
+  const batch = Math.max(1, Math.min(6, Number(S.tables.batchSize) || 3));
+  const offset = (Number(S.tables.dayOffset) || 0) % 20;
+  const list = [];
+  for (let i = 0; i < batch; i++) {
+    list.push(((offset + i) % 20) + 1);
+  }
+  return list;
+}
+
 function isAllDailyDone(day = todayStr()) {
   const L = ensureTodayLog(day);
   return (
     L.math.c >= S.hw.mathTarget &&
     L.brain.c >= S.hw.brainTarget &&
-    L.spell.c >= S.hw.spellTarget
+    L.spell.c >= S.hw.spellTarget &&
+    L.tables.c >= (S.hw.tablesTarget || 1)
   );
 }
 
@@ -425,23 +511,18 @@ function checkAwardDailyBonus(day = todayStr()) {
 
 function redeemReward() {
   if (S.rw.pts < 100) return;
-  const remaining = S.rw.pts - 100;
-  S.rw.hist.unshift({
-    date: todayStr(),
-    goal: S.rw.goal || 'Special Prize',
-    ptsUsed: 100
-  });
-  S.rw.pts = remaining;
+  const overflow = S.rw.pts - 100;
+  S.rw.hist.unshift({ date: todayStr(), goal: S.rw.goal || 'Special Prize', ptsUsed: 100 });
+  S.rw.pts = overflow;
   saveState();
   launchConfetti(140);
-  toast('Prize Redeemed! Extra points saved: ' + remaining);
+  toast('Prize Redeemed! Extra points kept: ' + overflow);
   renderHome();
 }
 
 function rewardCardHTML() {
   const pts = Number(S.rw.pts) || 0;
   const pct = Math.min(100, pts);
-  const canRedeem = pts >= 100;
   return `
     <div class="card mb-4" style="background:linear-gradient(135deg,#fffbeb 0%,#fdf2f8 55%,#eef2ff 100%);border-color:#fbcfe8;">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -451,12 +532,10 @@ function rewardCardHTML() {
         </div>
         <div class="flex items-center gap-2">
           <span class="px-3 py-1 rounded-full bg-white border border-pink-200 font-extrabold text-pink-700 text-sm">${pts} / 100 pts</span>
-          ${canRedeem ? `<button class="btn warn" style="padding:8px 14px;font-size:13px;" onclick="redeemReward()">🎉 Redeem!</button>` : ''}
+          ${pts >= 100 ? `<button class="btn warn" style="padding:8px 14px;font-size:13px;" onclick="redeemReward()">🎉 Redeem!</button>` : ''}
         </div>
       </div>
-      <div class="bar my-2">
-        <i style="width:${pct}%"></i>
-      </div>
+      <div class="bar my-2"><i style="width:${pct}%"></i></div>
       <div class="flex justify-between text-[11px] font-bold text-slate-500 px-0.5">
         <span>0</span>
         <span class="${pts >= 25 ? 'text-indigo-600' : ''}">25 ★</span>
@@ -464,16 +543,18 @@ function rewardCardHTML() {
         <span class="${pts >= 75 ? 'text-amber-600' : ''}">75 ★</span>
         <span class="${pts >= 100 ? 'text-emerald-600 font-extrabold' : ''}">100 🏆</span>
       </div>
-      ${S.rw.awarded[todayStr()] ? `<div class="mt-2 text-xs font-bold text-emerald-700">✓ Today's +5 bonus points already earned!</div>` : `<div class="mt-2 text-xs font-semibold text-slate-500">Finish Math, Brain Teasers, and UIL Spelling today to earn <b>+5 Reward Points</b>!</div>`}
+      <div class="mt-2 text-xs font-bold ${S.rw.awarded[todayStr()] ? 'text-emerald-700' : 'text-slate-500'}">
+        ${S.rw.awarded[todayStr()] ? "✓ Today's +5 bonus points earned!" : "Finish Math, Brain Teasers, Multiplication Tables, and UIL Spelling today for +5 Reward Points!"}
+      </div>
     </div>
   `;
 }
 
 // ============================================================================
-//  UIL 600-WORD CYCLE LOGIC (25 words/day -> 24 days -> repeat until Feb 28)
+//  UIL 600-WORD CYCLE (25 words/day -> 24 batches -> repeat until Feb 28)
 // ============================================================================
 function spCycleInfo() {
-  const totalWords = UIL_WORDS.length; // 600
+  const totalWords = UIL_WORDS.length;
   const batchSize = Math.max(1, Number(S.hw.spellTarget) || 25);
   const totalDays = Math.ceil(totalWords / batchSize);
   const round = Math.max(1, Number(S.sp.round) || 1);
@@ -481,15 +562,11 @@ function spCycleInfo() {
   const startIdx = dayIdx * batchSize;
   const endIdx = Math.min(totalWords, startIdx + batchSize);
   const dayWords = UIL_WORDS.slice(startIdx, endIdx);
-  const logToday = ensureTodayLog().spell;
-  const todayDone = Math.min(batchSize, logToday.c || 0);
+  const todayDone = Math.min(batchSize, ensureTodayLog().spell.c || 0);
   const roundDone = Math.min(totalWords, startIdx + todayDone);
   const daysToEnd = Math.max(0, Math.ceil((UIL_FINAL_DATE - new Date()) / 86400000));
   const fullCyclesLeft = Math.floor(daysToEnd / totalDays);
-  return {
-    totalWords, batchSize, totalDays, round, dayIdx, dayNum: dayIdx + 1,
-    startIdx, endIdx, dayWords, todayDone, roundDone, daysToEnd, fullCyclesLeft
-  };
+  return { totalWords, batchSize, totalDays, round, dayIdx, dayNum: dayIdx + 1, startIdx, endIdx, dayWords, todayDone, roundDone, daysToEnd, fullCyclesLeft };
 }
 
 function advanceBatchIfDone() {
@@ -503,7 +580,7 @@ function advanceBatchIfDone() {
     S.sp.dayIdx = 0;
     saveState();
     launchConfetti(140);
-    toast(`Round ${info.round} complete! Starting Round ${S.sp.round} (Day 1/${info.totalDays})!`, 4200);
+    toast(`Round ${info.round} complete! Starting Round ${S.sp.round}!`, 4000);
     return 'round';
   } else {
     S.sp.dayIdx = info.dayIdx + 1;
@@ -513,29 +590,80 @@ function advanceBatchIfDone() {
 }
 
 // ============================================================================
+//  MAILTO REPORT BUILDER (Default: aspvkp@gmail.com)
+// ============================================================================
+function buildReportText() {
+  const diff = getEffectiveDifficulty();
+  const sp = spCycleInfo();
+  const L = ensureTodayLog();
+  const assigned = getDailyTablesAssigned().join(', ');
+  const masteredTables = Array.from({ length: 20 }, (_, i) => i + 1).filter(t => isTableMastered(t)).length;
+  return [
+    `Myra's Quest Daily Report (${todayStr()})`,
+    `Difficulty: ${diff.label} (${diff.reason}) | Multiplier: ${diff.multiplier}x`,
+    `Rewards: ${S.rw.pts}/100 pts | Stars: ${S.stars} | XP: ${S.xp} | Streak: ${S.streak}d`,
+    `Math Today: ${L.math.ok}/${L.math.c} (Goal ${S.hw.mathTarget})`,
+    `Brain Teasers Today: ${L.brain.ok}/${L.brain.c} (Goal ${S.hw.brainTarget})`,
+    `Multiplication Tables: Assigned [${assigned}] | Today ${L.tables.c}/${S.hw.tablesTarget} | Mastered ${masteredTables}/20 tables`,
+    `UIL Spelling: Round ${sp.round}, Day ${sp.dayNum}/${sp.totalDays} (${sp.roundDone}/600 words) | ${sp.daysToEnd} days to Feb 28`
+  ].join('\n');
+}
+
+function getMailtoUrl() {
+  const email = (S.parentEmail || DEFAULT_PARENT_EMAIL).trim() || DEFAULT_PARENT_EMAIL;
+  const subject = encodeURIComponent(`Myra's Quest Report — ${todayStr()} (${getEffectiveDifficulty().label})`);
+  const body = encodeURIComponent(buildReportText());
+  return `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}`;
+}
+
+function openParentEmail() {
+  const url = getMailtoUrl();
+  window.location.href = url;
+  toast(`Opening mail app to ${S.parentEmail || DEFAULT_PARENT_EMAIL}...`);
+}
+
+function copyReportText() {
+  const txt = buildReportText();
+  const ta = document.createElement('textarea');
+  ta.value = txt;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); toast('Report summary copied!'); } catch (e) { toast('Copy failed'); }
+  document.body.removeChild(ta);
+}
+
+// ============================================================================
 //  HOME DASHBOARD
 // ============================================================================
 function renderHome() {
   stopVoice();
+  stopReciteAudio();
   const L = ensureTodayLog();
   const sp = spCycleInfo();
+  const diff = getEffectiveDifficulty();
+  const assigned = getDailyTablesAssigned();
   const mDone = L.math.c >= S.hw.mathTarget;
   const bDone = L.brain.c >= S.hw.brainTarget;
   const sDone = L.spell.c >= S.hw.spellTarget;
-  const questsDone = [mDone, bDone, sDone].filter(Boolean).length;
+  const tDone = L.tables.c >= (S.hw.tablesTarget || 1);
+  const doneCount = [mDone, bDone, sDone, tDone].filter(Boolean).length;
 
   $('#app').innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <div>
-        <h1 class="text-3xl font-extrabold bg-gradient-to-r from-indigo-600 via-pink-600 to-amber-500 bg-clip-text text-transparent">
-          ✨ Myra's Quest
-        </h1>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-3xl font-extrabold bg-gradient-to-r from-indigo-600 via-pink-600 to-amber-500 bg-clip-text text-transparent">
+            ✨ Myra's Quest
+          </h1>
+          <span class="chip on">🎯 ${esc(diff.label)} (${diff.multiplier}×)</span>
+        </div>
         <p class="text-xs font-bold text-slate-500 mt-0.5">
-          ⭐ ${S.stars} Stars &nbsp;•&nbsp; ⚡ ${S.xp} XP &nbsp;•&nbsp; 🔥 ${S.streak}-Day Streak
+          ⭐ ${S.stars} Stars • ⚡ ${S.xp} XP • 🔥 ${S.streak}-Day Streak • ${esc(diff.reason)}
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderLog()">📊 Log &amp; Report</button>
+        <a class="btn ok" style="padding:8px 14px;font-size:13px;" href="${esc(getMailtoUrl())}" onclick="toast('Opening mail app...')">✉️ Email Parent</a>
+        <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderLog()">📊 Log</button>
         <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="openPinPrompt()">🔒 Parent</button>
       </div>
     </div>
@@ -545,26 +673,41 @@ function renderHome() {
     <div class="card mb-4">
       <div class="flex items-center justify-between mb-3">
         <h2 class="text-lg font-extrabold text-slate-800">Today's Daily Quest</h2>
-        <span class="chip ${questsDone === 3 ? 'on' : ''}">${questsDone} / 3 Complete</span>
+        <span class="chip ${doneCount === 4 ? 'on' : ''}">${doneCount} / 4 Complete</span>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-sm font-bold">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-sm font-bold">
         <div class="p-3 rounded-2xl border ${mDone ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-700'}">
-          ${mDone ? '✅' : '⬜'} Math Quest: ${Math.min(L.math.c, S.hw.mathTarget)}/${S.hw.mathTarget}
+          ${mDone ? '✅' : '⬜'} Math: ${Math.min(L.math.c, S.hw.mathTarget)}/${S.hw.mathTarget}
         </div>
         <div class="p-3 rounded-2xl border ${bDone ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-700'}">
-          ${bDone ? '✅' : '⬜'} Brain Teasers: ${Math.min(L.brain.c, S.hw.brainTarget)}/${S.hw.brainTarget}
+          ${bDone ? '✅' : '⬜'} Brain: ${Math.min(L.brain.c, S.hw.brainTarget)}/${S.hw.brainTarget}
+        </div>
+        <div class="p-3 rounded-2xl border ${tDone ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-700'}">
+          ${tDone ? '✅' : '⬜'} Tables (${assigned.join(',')}×): ${Math.min(L.tables.c, S.hw.tablesTarget)}/${S.hw.tablesTarget}
         </div>
         <div class="p-3 rounded-2xl border ${sDone ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-700'}">
-          ${sDone ? '✅' : '⬜'} UIL Spelling: ${sp.todayDone}/${sp.batchSize}
+          ${sDone ? '✅' : '⬜'} UIL Spell: ${sp.todayDone}/${sp.batchSize}
         </div>
       </div>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#eef2ff);" onclick="renderMathHub()">
-        <div class="text-3xl mb-1">🧮</div>
-        <div class="text-lg font-extrabold text-indigo-700">Math Quest (Levels 1–8)</div>
-        <div class="text-xs font-semibold text-slate-500 mt-1">3rd grade TEKS + 4th grade preview • 18-digit keypad</div>
+        <div class="flex items-center justify-between">
+          <span class="text-3xl">🧮</span>
+          <span class="chip on">${esc(diff.label)}</span>
+        </div>
+        <div class="text-lg font-extrabold text-indigo-700 mt-1">Math Quest (Levels 1–8)</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">Scales with difficulty • 18-digit keypad</div>
+      </button>
+
+      <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#ecfdf5);" onclick="renderTablesHub()">
+        <div class="flex items-center justify-between">
+          <span class="text-3xl">✖️</span>
+          <span class="chip">Today: ${assigned.join(', ')}×</span>
+        </div>
+        <div class="text-lg font-extrabold text-emerald-700 mt-1">Multiplication Tables (1×–20×)</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">Recite up to ×10 • Guided audio, tap-check &amp; quiz</div>
       </button>
 
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#fdf2f8);" onclick="renderSpellHub()">
@@ -575,79 +718,346 @@ function renderHome() {
       </button>
 
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#fefce8);" onclick="startBrainTeaser()">
-        <div class="text-3xl mb-1">🧩</div>
-        <div class="text-lg font-extrabold text-amber-700">Brain Teasers</div>
-        <div class="text-xs font-semibold text-slate-500 mt-1">Fun logic, patterns &amp; word puzzles</div>
-      </button>
-
-      <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#ecfdf5);" onclick="renderLessons()">
-        <div class="text-3xl mb-1">💡</div>
-        <div class="text-lg font-extrabold text-emerald-700">Lessons, Demos &amp; Math Talk</div>
-        <div class="text-xs font-semibold text-slate-500 mt-1">Visual tricks &amp; quick explanations</div>
+        <div class="flex items-center justify-between">
+          <span class="text-3xl">🧩</span>
+          <span class="chip">${esc(diff.label)}</span>
+        </div>
+        <div class="text-lg font-extrabold text-amber-700 mt-1">Brain Teasers &amp; Lessons</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">Multi-step logic puzzles &amp; math talk</div>
       </button>
     </div>
   `;
 }
 
 // ============================================================================
-//  MATH QUEST (Levels 1-8 + 18-digit responsive keypad)
+//  DAILY MULTIPLICATION TABLES RECITING (1x..20x up to x10)
+// ============================================================================
+let TB = { table: 1, mode: 'guided', activeMult: 1, playing: false, quizIdx: 0, quizScore: 0, quizItems: [] };
+
+function isTableMastered(t) {
+  for (let m = 1; m <= 10; m++) {
+    if (!S.tables.recited[`${t}-${m}`]) return false;
+  }
+  return true;
+}
+
+function tableRecitedCount(t) {
+  let n = 0;
+  for (let m = 1; m <= 10; m++) if (S.tables.recited[`${t}-${m}`]) n++;
+  return n;
+}
+
+function renderTablesHub() {
+  stopReciteAudio();
+  const assigned = getDailyTablesAssigned();
+  const masteredTotal = Array.from({ length: 20 }, (_, i) => i + 1).filter(t => isTableMastered(t)).length;
+
+  $('#app').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div>
+        <h1 class="text-2xl font-extrabold text-emerald-700">✖️ Multiplication Tables (1×–20×)</h1>
+        <p class="text-xs font-bold text-slate-500">Each table recites ×1 through ×10 • ${masteredTotal}/20 tables mastered</p>
+      </div>
+      <div class="flex gap-2">
+        <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="nextTablesBatch()">Next Daily Set →</button>
+        <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderHome()">← Home</button>
+      </div>
+    </div>
+
+    <div class="card mb-4" style="background:linear-gradient(135deg,#ecfdf5,#eef2ff);border-color:#a7f3d0;">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="font-extrabold text-emerald-900">Today's Assigned Tables (${assigned.length} tables)</div>
+        <button class="btn ok" style="padding:8px 14px;font-size:13px;" onclick="openTableRecite(${assigned[0]}, 'guided')">▶ Start Reciting ${assigned[0]}×</button>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        ${assigned.map(t => `
+          <button class="btn alt" style="padding:10px 16px;" onclick="openTableRecite(${t}, 'guided')">
+            ${t}× Table (${tableRecitedCount(t)}/10) ${isTableMastered(t) ? '✅' : ''}
+          </button>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 class="font-extrabold text-slate-800 mb-3">All 20 Tables (Tap any table to recite ×1 to ×10)</h3>
+      <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
+        ${Array.from({ length: 20 }, (_, i) => i + 1).map(t => {
+          const cnt = tableRecitedCount(t);
+          const done = cnt === 10;
+          return `
+            <button class="p-3 rounded-2xl border-2 text-left transition ${done ? 'bg-emerald-50 border-emerald-300' : 'bg-white border-slate-200 hover:border-indigo-300'}" onclick="openTableRecite(${t}, 'guided')">
+              <div class="font-extrabold text-base text-slate-800">${t}× Table ${done ? '✅' : ''}</div>
+              <div class="text-xs font-bold text-slate-500 mt-0.5">${cnt}/10 recited</div>
+              <div class="bar mt-1.5" style="height:7px;"><i style="width:${cnt * 10}%"></i></div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function nextTablesBatch() {
+  const batch = Math.max(1, Number(S.tables.batchSize) || 3);
+  S.tables.dayOffset = (Number(S.tables.dayOffset) || 0) + batch;
+  saveState();
+  toast('Rotated to next daily multiplication tables!');
+  renderTablesHub();
+}
+
+function openTableRecite(t, mode = 'guided') {
+  stopReciteAudio();
+  TB.table = t;
+  TB.mode = mode;
+  TB.activeMult = 1;
+  TB.playing = false;
+  if (mode === 'quiz') {
+    TB.quizIdx = 0;
+    TB.quizScore = 0;
+    TB.quizItems = shuffle([1,2,3,4,5,6,7,8,9,10]).map(m => ({ m, ans: t * m }));
+  }
+  renderTableRecite();
+}
+
+function toggleFactRecited(t, m) {
+  const key = `${t}-${m}`;
+  S.tables.recited[key] = !S.tables.recited[key];
+  if (S.tables.recited[key]) {
+    const L = ensureTodayLog();
+    L.tables.ok++;
+    if (isTableMastered(t)) {
+      L.tables.c++;
+      S.xp += 20;
+      launchConfetti(60);
+      toast(`${t}× Table Mastered! +20 XP`);
+      checkAwardDailyBonus();
+    }
+  }
+  saveState();
+  renderTableRecite();
+}
+
+function markAllTableRecited(t) {
+  for (let m = 1; m <= 10; m++) S.tables.recited[`${t}-${m}`] = true;
+  const L = ensureTodayLog();
+  L.tables.c++;
+  L.tables.ok += 10;
+  S.xp += 25;
+  saveState();
+  launchConfetti(80);
+  checkAwardDailyBonus();
+  toast(`${t}× Table marked complete!`);
+  renderTableRecite();
+}
+
+function playGuidedRecite() {
+  stopReciteAudio();
+  TB.playing = true;
+  TB.activeMult = 1;
+  renderTableRecite();
+  stepGuidedRecite();
+}
+
+function stepGuidedRecite() {
+  if (!TB.playing) return;
+  const t = TB.table;
+  const m = TB.activeMult;
+  if (m > 10) {
+    TB.playing = false;
+    markAllTableRecited(t);
+    return;
+  }
+  renderTableRecite();
+  const phrase = `${t} times ${m} is ${t * m}`;
+  speak(phrase, 0.96, () => {
+    if (!TB.playing) return;
+    S.tables.recited[`${t}-${m}`] = true;
+    saveState();
+    reciteTimer = setTimeout(() => {
+      TB.activeMult++;
+      stepGuidedRecite();
+    }, 450);
+  });
+}
+
+function renderTableRecite() {
+  const t = TB.table;
+  const cnt = tableRecitedCount(t);
+
+  $('#app').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <h1 class="text-2xl font-extrabold text-emerald-700">✖️ ${t}× Table (×1 to ×10)</h1>
+      <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderTablesHub()">← All 20 Tables</button>
+    </div>
+
+    <div class="flex flex-wrap gap-2 mb-4">
+      <button class="chip ${TB.mode === 'guided' ? 'on' : ''}" onclick="openTableRecite(${t},'guided')">🔊 Guided Speak</button>
+      <button class="chip ${TB.mode === 'tap' ? 'on' : ''}" onclick="openTableRecite(${t},'tap')">✋ Tap-to-Recite</button>
+      <button class="chip ${TB.mode === 'quiz' ? 'on' : ''}" onclick="openTableRecite(${t},'quiz')">⚡ 10-Fact Quiz</button>
+      ${t > 1 ? `<button class="btn alt" style="padding:6px 12px;font-size:12px;" onclick="openTableRecite(${t - 1},'${TB.mode}')">← ${t - 1}×</button>` : ''}
+      ${t < 20 ? `<button class="btn alt" style="padding:6px 12px;font-size:12px;" onclick="openTableRecite(${t + 1},'${TB.mode}')">${t + 1}× →</button>` : ''}
+    </div>
+
+    ${TB.mode === 'quiz' ? renderTableQuizHTML() : `
+      <div class="card mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="text-sm font-bold text-slate-600">Progress: <b>${cnt}/10</b> recited</div>
+          <div class="flex flex-wrap gap-2">
+            ${TB.playing
+              ? `<button class="btn warn" style="padding:8px 14px;font-size:13px;" onclick="stopReciteAudio();TB.playing=false;renderTableRecite();">⏸ Stop</button>`
+              : `<button class="btn ok" style="padding:8px 14px;font-size:13px;" onclick="playGuidedRecite()">▶ Auto-Recite Aloud</button>`
+            }
+            <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="markAllTableRecited(${t})">✓ Mark All 10 Done</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          ${Array.from({ length: 10 }, (_, i) => i + 1).map(m => {
+            const done = !!S.tables.recited[`${t}-${m}`];
+            const active = TB.playing && TB.activeMult === m;
+            return `
+              <div class="recite-row ${active ? 'active' : ''} ${done ? 'done' : ''}" onclick="speak('${t} times ${m} is ${t * m}');toggleFactRecited(${t},${m});">
+                <span class="font-extrabold text-slate-800">${t} × ${m} = <span class="text-indigo-700">${t * m}</span></span>
+                <span class="text-sm font-bold">${done ? '✅ Recited' : '🔊 Tap'}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `}
+  `;
+}
+
+function renderTableQuizHTML() {
+  const t = TB.table;
+  if (TB.quizIdx >= TB.quizItems.length) {
+    const L = ensureTodayLog();
+    L.tables.c++;
+    L.tables.ok += TB.quizScore;
+    S.tables.quizBest[t] = Math.max(S.tables.quizBest[t] || 0, TB.quizScore);
+    checkAwardDailyBonus();
+    saveState();
+    return `
+      <div class="card text-center py-8">
+        <div class="text-5xl mb-2">🏆</div>
+        <h2 class="text-2xl font-extrabold text-emerald-700">${t}× Quiz Complete!</h2>
+        <p class="font-bold text-slate-600 mt-2">Score: ${TB.quizScore} / 10</p>
+        <div class="flex justify-center gap-3 mt-5">
+          <button class="btn ok" onclick="openTableRecite(${t},'quiz')">Try Again</button>
+          <button class="btn alt" onclick="renderTablesHub()">Back to Tables</button>
+        </div>
+      </div>
+    `;
+  }
+  const item = TB.quizItems[TB.quizIdx];
+  const choices = shuffle([item.ans, item.ans + t, Math.max(1, item.ans - t), item.ans + 1].filter((v, idx, arr) => arr.indexOf(v) === idx)).slice(0, 4);
+  if (!choices.includes(item.ans)) choices[0] = item.ans;
+  return `
+    <div class="card text-center py-6">
+      <div class="text-xs font-bold text-slate-500 mb-2">Question ${TB.quizIdx + 1} of 10 • Score: ${TB.quizScore}</div>
+      <div class="text-4xl font-extrabold text-slate-800 my-4">${t} × ${item.m} = ?</div>
+      <div class="grid grid-cols-2 gap-3 max-w-sm mx-auto">
+        ${shuffle(choices).map(c => `<button class="btn alt" style="font-size:20px;padding:16px;" onclick="answerTableQuiz(${c},${item.ans})">${c}</button>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function answerTableQuiz(chosen, correct) {
+  if (chosen === correct) {
+    TB.quizScore++;
+    S.xp += 5;
+    toast('✅ Correct!');
+  } else {
+    toast(`Answer was ${correct}`);
+  }
+  TB.quizIdx++;
+  saveState();
+  renderTableRecite();
+}
+
+// ============================================================================
+//  MATH QUEST (Scales dynamically with effective difficulty + 18-digit input)
 // ============================================================================
 const MATH_LEVELS = [
-  { id: 1, name: 'L1: Place Value & Rounding', desc: 'Tens, hundreds, thousands' },
-  { id: 2, name: 'L2: Add & Subtract (Up to 1,000)', desc: 'Regrouping mastery' },
-  { id: 3, name: 'L3: Multiplication Facts', desc: '0–12 times tables' },
-  { id: 4, name: 'L4: Division Facts', desc: 'Equal groups & inverse' },
-  { id: 5, name: 'L5: Fractions Basics', desc: 'Numerator & unit fractions' },
-  { id: 6, name: 'L6: Area & Perimeter', desc: 'Rectangles & squares' },
-  { id: 7, name: 'L7: 4th Grade Preview: Multi-Digit ×', desc: '2-digit by 1-digit' },
-  { id: 8, name: 'L8: Challenge: Big Numbers', desc: 'Large sums up to millions' }
+  { id: 1, name: 'L1: Rounding & Place Value', desc: 'Tens, hundreds, thousands' },
+  { id: 2, name: 'L2: Addition & Subtraction', desc: 'Multi-digit regrouping' },
+  { id: 3, name: 'L3: Multiplication Facts', desc: 'Tables & products' },
+  { id: 4, name: 'L4: Division & Remainders', desc: 'Quotients & inverse' },
+  { id: 5, name: 'L5: Fractions', desc: 'Numerators & equivalents' },
+  { id: 6, name: 'L6: Area & Perimeter', desc: 'Rectangles & composites' },
+  { id: 7, name: 'L7: Multi-Digit Multiplication', desc: '2-digit × 1–2 digit' },
+  { id: 8, name: 'L8: Big Number Challenge', desc: 'Up to 18-digit sums' }
 ];
 
-let MQ = { level: 1, q: '', ans: '', input: '', done: 0, ok: 0, total: 10, hint: '' };
-
-function randInt(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+let MQ = { level: 1, q: '', ans: '', input: '', done: 0, ok: 0, total: 10, hint: '', feedback: '' };
 
 function genMathQ(level) {
-  let a, b, c;
+  const diff = getEffectiveDifficulty();
+  const tier = diff.tier; // 1=Medium, 2=Hard, 3=Very Hard
+
   switch (level) {
-    case 1:
-      a = randInt(12, 988);
-      return { q: `Round ${a} to the nearest ten.`, ans: String(Math.round(a / 10) * 10), hint: 'Look at the ones digit: 5 or more rounds up!' };
-    case 2:
-      a = randInt(120, 799); b = randInt(55, 399);
-      if (Math.random() < 0.5) return { q: `${a} + ${b} = ?`, ans: String(a + b), hint: 'Add ones, then tens, then hundreds.' };
-      if (a < b) [a, b] = [b, a];
-      return { q: `${a} − ${b} = ?`, ans: String(a - b), hint: 'Regroup carefully if the top digit is smaller.' };
-    case 3:
-      a = randInt(3, 12); b = randInt(3, 12);
-      return { q: `${a} × ${b} = ?`, ans: String(a * b), hint: `Think of ${a} groups of ${b}.` };
-    case 4:
-      b = randInt(2, 12); c = randInt(2, 12); a = b * c;
-      return { q: `${a} ÷ ${b} = ?`, ans: String(c), hint: `Ask: ${b} × ? = ${a}` };
-    case 5:
-      b = randInt(2, 8); a = randInt(1, b - 1);
-      return { q: `In the fraction ${a}/${b}, what is the numerator?`, ans: String(a), hint: 'The numerator is the top number.' };
-    case 6:
-      a = randInt(3, 15); b = randInt(3, 12);
-      if (Math.random() < 0.5) return { q: `Area of a rectangle ${a} × ${b}?`, ans: String(a * b), hint: 'Area = length × width.' };
-      return { q: `Perimeter of a rectangle ${a} by ${b}?`, ans: String(2 * (a + b)), hint: 'Perimeter = add all 4 sides.' };
-    case 7:
-      a = randInt(14, 99); b = randInt(3, 9);
-      return { q: `${a} × ${b} = ?`, ans: String(a * b), hint: `Split into (${Math.floor(a / 10) * 10} × ${b}) + (${a % 10} × ${b}).` };
+    case 1: {
+      const n = tier === 1 ? randInt(120, 990) : tier === 2 ? randInt(1250, 9980) : randInt(24500, 998750);
+      const step = tier === 1 ? 10 : tier === 2 ? 100 : 1000;
+      return { q: `Round ${n.toLocaleString()} to nearest ${step.toLocaleString()}.`, ans: String(Math.round(n / step) * step), hint: `Round to the nearest ${step}.` };
+    }
+    case 2: {
+      const a = tier === 1 ? randInt(180, 890) : tier === 2 ? randInt(1400, 8900) : randInt(25000, 980000);
+      const b = tier === 1 ? randInt(60, 450) : tier === 2 ? randInt(520, 4800) : randInt(9400, 450000);
+      if (Math.random() < 0.55) return { q: `${a.toLocaleString()} + ${b.toLocaleString()} = ?`, ans: String(a + b), hint: 'Add place by place.' };
+      const hi = Math.max(a, b), lo = Math.min(a, b);
+      return { q: `${hi.toLocaleString()} − ${lo.toLocaleString()} = ?`, ans: String(hi - lo), hint: 'Borrow carefully.' };
+    }
+    case 3: {
+      const a = tier === 1 ? randInt(3, 10) : tier === 2 ? randInt(6, 15) : randInt(11, 20);
+      const b = tier === 1 ? randInt(3, 10) : tier === 2 ? randInt(4, 12) : randInt(6, 15);
+      return { q: `${a} × ${b} = ?`, ans: String(a * b), hint: `${a} groups of ${b}.` };
+    }
+    case 4: {
+      const b = tier === 1 ? randInt(2, 10) : tier === 2 ? randInt(5, 12) : randInt(8, 16);
+      const qv = tier === 1 ? randInt(3, 10) : tier === 2 ? randInt(6, 15) : randInt(12, 25);
+      return { q: `${b * qv} ÷ ${b} = ?`, ans: String(qv), hint: `${b} × ? = ${b * qv}` };
+    }
+    case 5: {
+      const denom = tier === 1 ? randInt(3, 8) : tier === 2 ? randInt(6, 12) : randInt(8, 16);
+      const num = randInt(1, denom - 1);
+      if (tier >= 2 && Math.random() < 0.5) {
+        const mult = tier === 2 ? 2 : 3;
+        return { q: `Equivalent fraction: ${num}/${denom} = ?/${denom * mult}`, ans: String(num * mult), hint: `Multiply numerator by ${mult}.` };
+      }
+      return { q: `Numerator of ${num}/${denom}?`, ans: String(num), hint: 'Top number of the fraction.' };
+    }
+    case 6: {
+      const l = tier === 1 ? randInt(4, 12) : tier === 2 ? randInt(8, 22) : randInt(14, 38);
+      const w = tier === 1 ? randInt(3, 10) : tier === 2 ? randInt(5, 16) : randInt(9, 25);
+      if (Math.random() < 0.55) return { q: `Area of ${l} × ${w} rectangle?`, ans: String(l * w), hint: 'Area = length × width.' };
+      return { q: `Perimeter of ${l} × ${w} rectangle?`, ans: String(2 * (l + w)), hint: 'Perimeter = 2 × (L + W).' };
+    }
+    case 7: {
+      const a = tier === 1 ? randInt(12, 49) : tier === 2 ? randInt(25, 99) : randInt(120, 499);
+      const b = tier === 1 ? randInt(3, 6) : tier === 2 ? randInt(7, 12) : randInt(12, 25);
+      return { q: `${a} × ${b} = ?`, ans: String(a * b), hint: 'Use partial products.' };
+    }
     case 8:
-    default:
-      a = randInt(100000, 9999999); b = randInt(100000, 9999999);
-      return { q: `${a.toLocaleString()} + ${b.toLocaleString()} = ?`, ans: String(a + b), hint: 'Take your time — you have up to 18 digits!' };
+    default: {
+      const minV = tier === 1 ? 100000 : tier === 2 ? 10000000 : 1000000000;
+      const maxV = tier === 1 ? 9999999 : tier === 2 ? 999999999 : 999999999999;
+      const a = randInt(minV, maxV), b = randInt(minV, maxV);
+      return { q: `${a.toLocaleString()} + ${b.toLocaleString()} = ?`, ans: String(a + b), hint: 'Up to 18 digits supported!' };
+    }
   }
 }
 
 function renderMathHub() {
+  const diff = getEffectiveDifficulty();
   $('#app').innerHTML = `
-    <div class="flex items-center justify-between mb-4">
-      <h1 class="text-2xl font-extrabold text-indigo-700">🧮 Math Quest</h1>
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div>
+        <h1 class="text-2xl font-extrabold text-indigo-700">🧮 Math Quest</h1>
+        <p class="text-xs font-bold text-slate-500">Active Difficulty: <b>${esc(diff.label)}</b> (${esc(diff.reason)})</p>
+      </div>
       <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderHome()">← Home</button>
     </div>
-    <p class="text-sm font-semibold text-slate-600 mb-3">Choose a level (10 problems per session). Extended <b>18-digit keypad</b> included!</p>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       ${MATH_LEVELS.map(lv => `
         <button class="card card-tap" onclick="startMath(${lv.id})">
@@ -666,24 +1076,15 @@ function startMath(level) {
 
 function nextMathQ() {
   const item = genMathQ(MQ.level);
-  MQ.q = item.q;
-  MQ.ans = item.ans;
-  MQ.hint = item.hint;
-  MQ.input = '';
-  MQ.feedback = '';
+  MQ.q = item.q; MQ.ans = item.ans; MQ.hint = item.hint; MQ.input = ''; MQ.feedback = '';
   renderMathPlay();
 }
 
 function mathKey(k) {
-  if (k === 'DEL') {
-    MQ.input = MQ.input.slice(0, -1);
-  } else if (k === 'CLR') {
-    MQ.input = '';
-  } else if (MQ.input.length < 18) {
-    MQ.input += k;
-  } else {
-    toast('Maximum 18 digits reached');
-  }
+  if (k === 'DEL') MQ.input = MQ.input.slice(0, -1);
+  else if (k === 'CLR') MQ.input = '';
+  else if (MQ.input.length < 18) MQ.input += k;
+  else toast('Maximum 18 digits reached');
   const disp = $('#math-disp');
   if (disp) disp.textContent = MQ.input || 'Tap numbers below';
   const cnt = $('#math-cnt');
@@ -692,33 +1093,32 @@ function mathKey(k) {
 
 function submitMath() {
   if (!MQ.input) { toast('Enter an answer first!'); return; }
+  const diff = getEffectiveDifficulty();
   const isOk = MQ.input === MQ.ans;
   MQ.done++;
   const L = ensureTodayLog();
   L.math.c++;
   if (isOk) {
-    MQ.ok++;
-    L.math.ok++;
-    S.xp += 10;
+    MQ.ok++; L.math.ok++;
+    S.xp += Math.round(10 * diff.multiplier);
     MQ.feedback = `<div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-center mt-3">✅ Awesome! ${esc(MQ.ans)} is correct!</div>`;
   } else {
-    MQ.feedback = `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 font-bold text-center mt-3">Almost! Correct answer: <b>${esc(MQ.ans)}</b><br><span class="text-xs font-semibold">${esc(MQ.hint)}</span></div>`;
+    MQ.feedback = `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 font-bold text-center mt-3">Answer: <b>${esc(MQ.ans)}</b> • <span class="text-xs">${esc(MQ.hint)}</span></div>`;
   }
-  const bonus = checkAwardDailyBonus();
+  checkAwardDailyBonus();
   saveState();
   renderMathPlay(true);
-  if (bonus) toast('🎉 Daily Bonus: +5 Reward Points!');
 }
 
 function renderMathPlay(answered = false) {
-  if (MQ.done >= MQ.total && !answered) {
-    renderHome();
-    return;
-  }
+  const diff = getEffectiveDifficulty();
   const pct = Math.round((MQ.done / MQ.total) * 100);
   $('#app').innerHTML = `
     <div class="flex items-center justify-between mb-3">
-      <h1 class="text-xl font-extrabold text-indigo-700">Math Level ${MQ.level}</h1>
+      <div class="flex items-center gap-2">
+        <h1 class="text-xl font-extrabold text-indigo-700">Math Level ${MQ.level}</h1>
+        <span class="chip on">${esc(diff.label)}</span>
+      </div>
       <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderMathHub()">Levels</button>
     </div>
     <div class="bar mb-4"><i style="width:${pct}%"></i></div>
@@ -738,11 +1138,9 @@ function renderMathPlay(answered = false) {
         </div>
       ` : `
         <div class="keypad">
-          ${['1','2','3','4','5','6','7','8','9','CLR','0','DEL'].map(k => `
-            <button class="key-btn ${k === 'DEL' || k === 'CLR' ? 'del' : ''}" onclick="mathKey('${k}')">${k}</button>
-          `).join('')}
+          ${['1','2','3','4','5','6','7','8','9','CLR','0','DEL'].map(k => `<button class="key-btn ${k === 'DEL' || k === 'CLR' ? 'del' : ''}" onclick="mathKey('${k}')">${k}</button>`).join('')}
         </div>
-        <div class="flex justify-center gap-2 mt-4">
+        <div class="flex justify-center mt-4">
           <button class="btn ok" style="width:100%;max-width:360px;" onclick="submitMath()">✓ Check Answer</button>
         </div>
       `}
@@ -757,9 +1155,9 @@ function finishMath() {
   launchConfetti(acc >= 80 ? 90 : 40);
   $('#app').innerHTML = `
     <div class="card text-center py-8">
-      <div class="text-5xl mb-2">${acc >= 80 ? '🏆' : '🌟'}</div>
+      <div class="text-5xl mb-2">🏆</div>
       <h1 class="text-2xl font-extrabold text-indigo-700">Math Session Complete!</h1>
-      <p class="text-slate-600 font-bold mt-2">${MQ.ok} out of ${MQ.total} right (${acc}%)</p>
+      <p class="text-slate-600 font-bold mt-2">${MQ.ok} of ${MQ.total} right (${acc}%)</p>
       <div class="flex justify-center gap-3 mt-6">
         <button class="btn" onclick="renderMathHub()">Another Level</button>
         <button class="btn alt" onclick="renderHome()">Home</button>
@@ -769,21 +1167,36 @@ function finishMath() {
 }
 
 // ============================================================================
-//  BRAIN TEASERS & LESSONS
+//  BRAIN TEASERS (Scales with difficulty)
 // ============================================================================
-const TEASERS = [
-  { q: 'I am an odd number. Take away one letter and I become even. What number am I?', a: '7', h: 'Seven minus S = even!' },
-  { q: 'What comes next: 2, 4, 8, 16, __?', a: '32', h: 'Each number doubles.' },
-  { q: 'If 3 cats catch 3 mice in 3 minutes, how many minutes for 1 cat to catch 1 mouse?', a: '3', h: 'Each cat works on its own mouse at the same time.' },
-  { q: 'How many sides do 4 triangles and 1 square have in total?', a: '16', h: '(4 × 3) + 4 = 16.' },
-  { q: 'I have 2 hands but no arms or fingers. How many numbers are on my face?', a: '12', h: 'Think about a clock!' }
-];
+const TEASERS_BY_TIER = {
+  1: [
+    { q: 'What comes next: 2, 4, 8, 16, __?', a: '32', h: 'Doubles each time.' },
+    { q: 'If 3 cats catch 3 mice in 3 minutes, how many minutes for 1 cat to catch 1 mouse?', a: '3', h: 'Each cat works simultaneously.' },
+    { q: 'How many sides do 4 triangles and 1 square have?', a: '16', h: '12 + 4 = 16.' }
+  ],
+  2: [
+    { q: 'What comes next: 3, 9, 27, 81, __?', a: '243', h: 'Multiply by 3 each step.' },
+    { q: 'A book has 120 pages. Maya reads 18 pages a day for 5 days. How many pages are left?', a: '30', h: '120 - 90 = 30.' },
+    { q: 'I am a 2-digit number. My tens digit is double my ones digit and their sum is 9. What am I?', a: '63', h: '6 + 3 = 9 and 6 = 2×3.' }
+  ],
+  3: [
+    { q: 'What comes next: 1, 1, 2, 3, 5, 8, 13, __?', a: '21', h: 'Add the previous two numbers.' },
+    { q: 'A store sells pencils in packs of 12. If 7 classes each need 14 pencils, how many packs are needed?', a: '9', h: '98 / 12 rounds up to 9 packs.' },
+    { q: 'Triple a number, subtract 7, and you get 38. What is the number?', a: '15', h: '(38 + 7) / 3 = 15.' }
+  ]
+};
 
 function startBrainTeaser() {
-  const t = TEASERS[Math.floor(Math.random() * TEASERS.length)];
+  const diff = getEffectiveDifficulty();
+  const pool = TEASERS_BY_TIER[diff.tier] || TEASERS_BY_TIER[1];
+  const t = pool[Math.floor(Math.random() * pool.length)];
   $('#app').innerHTML = `
     <div class="flex items-center justify-between mb-4">
-      <h1 class="text-2xl font-extrabold text-amber-600">🧩 Brain Teaser</h1>
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-extrabold text-amber-600">🧩 Brain Teaser</h1>
+        <span class="chip on">${esc(diff.label)}</span>
+      </div>
       <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderHome()">← Home</button>
     </div>
     <div class="card">
@@ -805,40 +1218,17 @@ function checkBT(ans, hint) {
   L.brain.c++;
   if (v === ans) {
     L.brain.ok++;
-    S.xp += 15;
+    S.xp += Math.round(15 * getEffectiveDifficulty().multiplier);
     $('#bt-fb').innerHTML = `<div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">🎉 Brilliant! Answer: ${esc(ans)} — ${esc(hint)}</div>`;
   } else {
-    $('#bt-fb').innerHTML = `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 font-bold">Good try! Answer: <b>${esc(ans)}</b> (${esc(hint)})</div>`;
+    $('#bt-fb').innerHTML = `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 font-bold">Answer: <b>${esc(ans)}</b> (${esc(hint)})</div>`;
   }
   checkAwardDailyBonus();
   saveState();
 }
 
-function renderLessons() {
-  $('#app').innerHTML = `
-    <div class="flex items-center justify-between mb-4">
-      <h1 class="text-2xl font-extrabold text-emerald-700">💡 Lessons &amp; Math Talk</h1>
-      <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderHome()">← Home</button>
-    </div>
-    <div class="grid gap-3">
-      <div class="card">
-        <h3 class="font-extrabold text-lg text-indigo-700">Multiply by 9 Finger Trick</h3>
-        <p class="text-sm text-slate-600 mt-1">Hold up all 10 fingers. To solve <b>9 × 4</b>, fold down your 4th finger from the left. You have <b>3</b> fingers on the left and <b>6</b> on the right → <b>36</b>!</p>
-      </div>
-      <div class="card">
-        <h3 class="font-extrabold text-lg text-pink-700">Double Letters Spelling Rule</h3>
-        <p class="text-sm text-slate-600 mt-1">When a word has a short vowel sound before a single consonant (like <i>hop</i> → <i>hopping</i>), often double the consonant before adding <b>-ing</b> or <b>-ed</b>.</p>
-      </div>
-      <div class="card">
-        <h3 class="font-extrabold text-lg text-emerald-700">Math Talk Prompt of the Day</h3>
-        <p class="text-sm text-slate-600 mt-1">Explain out loud how you would add <b>48 + 37</b> in your head! (Hint: 48 + 30 = 78, then 78 + 7 = 85.)</p>
-      </div>
-    </div>
-  `;
-}
-
 // ============================================================================
-//  UIL SPELLING TRAINER (600 words, 25/day, Round/Day, Voice Mode)
+//  UIL SPELLING TRAINER (600 words, 25/day, Voice + Type)
 // ============================================================================
 let SP = null;
 
@@ -850,23 +1240,20 @@ function renderSpellHub() {
       <h1 class="text-2xl font-extrabold text-pink-700">🎤 UIL Spelling Trainer</h1>
       <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderHome()">← Home</button>
     </div>
-
     <div class="card mb-4" style="background:linear-gradient(135deg,#fffbeb,#fdf2f8);border-color:#f9a8d4;">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="text-lg font-extrabold text-pink-800">Round ${sp.round} • Day ${sp.dayNum} of ${sp.totalDays}</div>
         <span class="chip on">📅 ${sp.daysToEnd} days to Feb 28</span>
       </div>
       <p class="text-xs font-bold text-slate-600 mt-1">
-        Today's Batch: Words <b>#${sp.startIdx + 1}–${sp.endIdx}</b> (${sp.todayDone}/${sp.batchSize} done) • This Round: <b>${sp.roundDone}/${sp.totalWords}</b> • ~${sp.fullCyclesLeft} full cycle${sp.fullCyclesLeft === 1 ? '' : 's'} left before test
+        Today: Words <b>#${sp.startIdx + 1}–${sp.endIdx}</b> (${sp.todayDone}/${sp.batchSize}) • Round: <b>${sp.roundDone}/${sp.totalWords}</b> • ~${sp.fullCyclesLeft} full cycles left
       </p>
       <div class="bar mt-2.5"><i style="width:${Math.round((sp.roundDone / sp.totalWords) * 100)}%"></i></div>
     </div>
-
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-      <button class="btn pink" style="width:100%;padding:16px;" onclick="startSpellSession('voice')">🎤 Voice Spell Challenge (Hands-Free)</button>
+      <button class="btn pink" style="width:100%;padding:16px;" onclick="startSpellSession('voice')">🎤 Voice Spell Challenge</button>
       <button class="btn" style="width:100%;padding:16px;" onclick="startSpellSession('type')">✍️ Today's Type Set (${sp.batchSize} words)</button>
     </div>
-
     <div class="card">
       <h3 class="font-extrabold text-slate-800 mb-2">Today's ${sp.batchSize} Words (Tap to hear)</h3>
       <div class="flex flex-wrap gap-2">
@@ -878,24 +1265,13 @@ function renderSpellHub() {
 
 function startSpellSession(mode) {
   const sp = spCycleInfo();
-  SP = {
-    mode: mode === 'voice' && SpeechRec ? 'voice' : 'type',
-    words: shuffle(sp.dayWords),
-    idx: 0,
-    ok: 0,
-    miss: [],
-    transcript: '',
-    locked: false
-  };
+  SP = { mode: mode === 'voice' && SpeechRec ? 'voice' : 'type', words: shuffle(sp.dayWords), idx: 0, ok: 0, miss: [], transcript: '', locked: false };
   renderSpellPlay();
 }
 
 function renderSpellPlay() {
   stopVoice();
-  if (!SP || SP.idx >= SP.words.length) {
-    finishSpellSession();
-    return;
-  }
+  if (!SP || SP.idx >= SP.words.length) { finishSpellSession(); return; }
   const word = SP.words[SP.idx];
   const pct = Math.round((SP.idx / SP.words.length) * 100);
   $('#app').innerHTML = `
@@ -904,13 +1280,10 @@ function renderSpellPlay() {
       <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderSpellHub()">Exit</button>
     </div>
     <div class="bar mb-4"><i style="width:${pct}%"></i></div>
-
     <div class="card text-center">
       <button class="btn alt mb-4" onclick="speak('${esc(word)}', 0.85)">🔊 Hear Word Again</button>
       ${SP.mode === 'voice' ? `
-        <div class="mb-3">
-          <button id="mic-btn" class="btn pink pulse" onclick="startVoiceSpell()">🎤 Tap &amp; Spell Out Loud</button>
-        </div>
+        <div class="mb-3"><button class="btn pink pulse" onclick="startVoiceSpell()">🎤 Tap &amp; Spell Out Loud</button></div>
         <div id="voice-status" class="text-xs font-bold text-slate-500 mb-2">Auto-submits after ${(S.sp.voiceWait / 1000).toFixed(1)}s pause</div>
         <div id="voice-out" class="math-display" style="min-height:56px;font-size:1.3rem;">—</div>
         <div class="flex justify-center gap-2 mt-3">
@@ -918,7 +1291,7 @@ function renderSpellPlay() {
           <button class="btn alt" onclick="SP.mode='type';renderSpellPlay()">Switch to Typing</button>
         </div>
       ` : `
-        <input id="sp-in" class="w-full p-3.5 rounded-2xl border-2 border-pink-200 text-center text-xl font-extrabold outline-none focus:border-pink-500" placeholder="Type the spelling here..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <input id="sp-in" class="w-full p-3.5 rounded-2xl border-2 border-pink-200 text-center text-xl font-extrabold outline-none focus:border-pink-500" placeholder="Type spelling..." autocomplete="off" spellcheck="false">
         <div class="flex justify-center gap-2 mt-4">
           <button class="btn ok" onclick="gradeSpell($('#sp-in').value)">✓ Check Spelling</button>
         </div>
@@ -933,40 +1306,25 @@ function startVoiceSpell() {
   if (!SpeechRec) { SP.mode = 'type'; renderSpellPlay(); return; }
   stopVoice();
   SP.transcript = '';
-  const status = $('#voice-status');
-  const out = $('#voice-out');
   try {
     activeRec = new SpeechRec();
     activeRec.lang = 'en-US';
     activeRec.continuous = true;
     activeRec.interimResults = true;
-    if (status) status.textContent = 'Listening... spell letter by letter!';
+    if ($('#voice-status')) $('#voice-status').textContent = 'Listening... spell letter by letter!';
     activeRec.onresult = (ev) => {
       let text = '';
-      for (let i = 0; i < ev.results.length; i++) {
-        text += ev.results[i][0].transcript + ' ';
-      }
-      const cleaned = text.toLowerCase().replace(/[^a-z]/g, '');
-      SP.transcript = cleaned;
-      if (out) out.textContent = cleaned || '—';
+      for (let i = 0; i < ev.results.length; i++) text += ev.results[i][0].transcript + ' ';
+      SP.transcript = text.toLowerCase().replace(/[^a-z]/g, '');
+      if ($('#voice-out')) $('#voice-out').textContent = SP.transcript || '—';
       clearTimeout(silenceTimer);
-      silenceTimer = setTimeout(() => {
-        gradeSpellFromVoice();
-      }, Number(S.sp.voiceWait) || 4000);
-    };
-    activeRec.onerror = () => {
-      if (status) status.textContent = 'Mic error — tap Switch to Typing if needed.';
+      silenceTimer = setTimeout(gradeSpellFromVoice, Number(S.sp.voiceWait) || 4000);
     };
     activeRec.start();
-  } catch (e) {
-    if (status) status.textContent = 'Microphone unavailable.';
-  }
+  } catch (e) {}
 }
 
-function gradeSpellFromVoice() {
-  stopVoice();
-  gradeSpell(SP.transcript);
-}
+function gradeSpellFromVoice() { stopVoice(); gradeSpell(SP.transcript); }
 
 function gradeSpell(raw) {
   if (!SP || SP.locked) return;
@@ -978,23 +1336,16 @@ function gradeSpell(raw) {
   const L = ensureTodayLog();
   L.spell.c++;
   if (isOk) {
-    SP.ok++;
-    L.spell.ok++;
-    S.xp += 10;
+    SP.ok++; L.spell.ok++; S.xp += 10;
     $('#sp-fb').innerHTML = `<div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">✅ Spot on! <b>${esc(word)}</b></div>`;
   } else {
     SP.miss.push(word);
     S.sp.missAll[word] = (S.sp.missAll[word] || 0) + 1;
-    $('#sp-fb').innerHTML = `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 font-bold">Almost! You spelled <i>${esc(guess)}</i>. Correct: <b>${esc(word)}</b></div>`;
+    $('#sp-fb').innerHTML = `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 font-bold">You said <i>${esc(guess)}</i> • Correct: <b>${esc(word)}</b></div>`;
   }
-  const bonus = checkAwardDailyBonus();
+  checkAwardDailyBonus();
   saveState();
-  setTimeout(() => {
-    SP.locked = false;
-    SP.idx++;
-    renderSpellPlay();
-  }, 1500);
-  if (bonus) toast('🎉 Daily Bonus: +5 Reward Points!');
+  setTimeout(() => { SP.locked = false; SP.idx++; renderSpellPlay(); }, 1400);
 }
 
 function finishSpellSession() {
@@ -1009,8 +1360,7 @@ function finishSpellSession() {
       <div class="text-5xl mb-2">${adv === 'round' ? '🎊' : '🌟'}</div>
       <h1 class="text-2xl font-extrabold text-pink-700">${adv === 'round' ? 'Round Complete! All 600 Words Done!' : 'Spelling Batch Complete!'}</h1>
       <p class="font-bold text-slate-600 mt-2">${SP.ok} of ${SP.words.length} right (${acc}%)</p>
-      <p class="text-sm font-semibold text-indigo-700 mt-2">Next up: <b>Round ${sp.round} • Day ${sp.dayNum} of ${sp.totalDays}</b></p>
-      ${SP.miss.length ? `<div class="mt-4 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-sm"><b>Words to practice:</b> ${SP.miss.map(esc).join(', ')}</div>` : ''}
+      <p class="text-sm font-semibold text-indigo-700 mt-2">Next: <b>Round ${sp.round} • Day ${sp.dayNum} of ${sp.totalDays}</b></p>
       <div class="flex justify-center gap-3 mt-6">
         <button class="btn pink" onclick="renderSpellHub()">Spelling Hub</button>
         <button class="btn alt" onclick="renderHome()">Home</button>
@@ -1021,78 +1371,56 @@ function finishSpellSession() {
 }
 
 // ============================================================================
-//  WEEKLY LOG & REPORT
+//  LOG & REPORT
 // ============================================================================
 function renderLog() {
   const days = [];
   for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    const L = S.hw.log[key] || { math: { c: 0, ok: 0 }, brain: { c: 0, ok: 0 }, spell: { c: 0, ok: 0 } };
+    const key = todayStr(-i);
+    const L = S.hw.log[key] || { math: { c: 0, ok: 0 }, brain: { c: 0, ok: 0 }, spell: { c: 0, ok: 0 }, tables: { c: 0, ok: 0 } };
     days.push({ key, L, bonus: !!S.rw.awarded[key] });
   }
-  const sp = spCycleInfo();
   $('#app').innerHTML = `
     <div class="flex items-center justify-between mb-4">
-      <h1 class="text-2xl font-extrabold text-indigo-700">📊 Weekly Homework Log</h1>
+      <h1 class="text-2xl font-extrabold text-indigo-700">📊 Homework Log &amp; Report</h1>
       <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderHome()">← Home</button>
     </div>
     <div class="card overflow-x-auto mb-4">
       <table class="w-full text-sm text-left">
-        <thead>
-          <tr class="border-b border-slate-200 text-slate-500">
-            <th class="py-2 pr-3">Date</th>
-            <th class="py-2 pr-3">Math</th>
-            <th class="py-2 pr-3">Brain</th>
-            <th class="py-2 pr-3">UIL Spell</th>
-            <th class="py-2">+5 Bonus</th>
-          </tr>
-        </thead>
+        <thead><tr class="border-b border-slate-200 text-slate-500"><th class="py-2 pr-3">Date</th><th class="py-2 pr-3">Math</th><th class="py-2 pr-3">Brain</th><th class="py-2 pr-3">Tables</th><th class="py-2 pr-3">UIL Spell</th><th class="py-2">+5 Bonus</th></tr></thead>
         <tbody>
           ${days.map(d => `
             <tr class="border-b border-slate-100 font-semibold">
               <td class="py-2 pr-3">${d.key}</td>
               <td class="py-2 pr-3">${d.L.math.ok}/${d.L.math.c}</td>
               <td class="py-2 pr-3">${d.L.brain.ok}/${d.L.brain.c}</td>
+              <td class="py-2 pr-3">${(d.L.tables && d.L.tables.c) || 0}</td>
               <td class="py-2 pr-3">${d.L.spell.ok}/${d.L.spell.c}</td>
-              <td class="py-2">${d.bonus ? '🏆 Earned' : '—'}</td>
+              <td class="py-2">${d.bonus ? '🏆' : '—'}</td>
             </tr>
           `).join('')}
         </tbody>
       </table>
     </div>
     <div class="card">
-      <h3 class="font-extrabold text-slate-800 mb-2">Prize Redemption History</h3>
-      ${S.rw.hist.length ? S.rw.hist.map(h => `<div class="text-sm font-semibold py-1 border-b border-slate-100">🎁 ${esc(h.goal)} — ${h.ptsUsed} pts (${h.date})</div>`).join('') : '<p class="text-sm text-slate-500">No prizes redeemed yet — keep going!</p>'}
-      <div class="mt-4 flex flex-wrap gap-2">
-        <button class="btn" onclick="copyReportSummary()">📋 Copy Email Summary</button>
-        <button class="btn alt" onclick="window.print()">🖨️ Print Report</button>
+      <div class="text-xs font-bold text-slate-500 mb-2">Parent Email: <b>${esc(S.parentEmail || DEFAULT_PARENT_EMAIL)}</b></div>
+      <div class="flex flex-wrap gap-2">
+        <a class="btn ok" href="${esc(getMailtoUrl())}" onclick="toast('Opening mail app...')">✉️ Email Parent</a>
+        <button class="btn alt" onclick="copyReportText()">📋 Copy Summary</button>
+        <button class="btn alt" onclick="window.print()">🖨️ Print</button>
       </div>
-      <div class="text-xs text-slate-500 mt-3">Current UIL Progress: Round ${sp.round} • Day ${sp.dayNum}/${sp.totalDays} (${sp.roundDone}/600 words)</div>
     </div>
   `;
 }
 
-function copyReportSummary() {
-  const sp = spCycleInfo();
-  const txt = `Myra's Quest Report (${todayStr()})\nStars: ${S.stars} | XP: ${S.xp} | Reward Points: ${S.rw.pts}/100\nUIL Spelling: Round ${sp.round}, Day ${sp.dayNum}/${sp.totalDays} (${sp.roundDone}/600 words)\nDays until Feb 28: ${sp.daysToEnd}`;
-  const ta = document.createElement('textarea');
-  ta.value = txt;
-  document.body.appendChild(ta);
-  ta.select();
-  try { document.execCommand('copy'); toast('Report summary copied!'); } catch (e) { toast('Could not copy'); }
-  document.body.removeChild(ta);
-}
-
 // ============================================================================
-//  PARENT PIN SETTINGS (Default PIN: 1234)
+//  PARENT PIN PORTAL (Difficulty Progression + Tables + Email + Cycle)
 // ============================================================================
 function openPinPrompt() {
   $('#app').innerHTML = `
     <div class="card max-w-sm mx-auto text-center mt-8">
       <div class="text-4xl mb-2">🔒</div>
-      <h2 class="text-xl font-extrabold text-slate-800">Parent Settings</h2>
+      <h2 class="text-xl font-extrabold text-slate-800">Parent Portal</h2>
       <p class="text-xs text-slate-500 mb-3">Default PIN is <b>1234</b></p>
       <input id="pin-in" type="password" inputmode="numeric" maxlength="6" class="w-full p-3 rounded-2xl border-2 border-indigo-200 text-center text-xl font-extrabold tracking-widest outline-none focus:border-indigo-500" placeholder="Enter PIN">
       <div class="flex justify-center gap-2 mt-4">
@@ -1104,55 +1432,68 @@ function openPinPrompt() {
 }
 
 function checkPin() {
-  const v = ($('#pin-in').value || '').trim();
-  if (v === String(S.pin || '1234')) {
-    renderParentSettings();
-  } else {
-    toast('Incorrect PIN (default is 1234)');
-  }
+  if (($('#pin-in').value || '').trim() === String(S.pin || '1234')) renderParentPortal();
+  else toast('Incorrect PIN (default is 1234)');
 }
 
-function renderParentSettings() {
+function renderParentPortal() {
+  const diff = getEffectiveDifficulty();
   const sp = spCycleInfo();
-  const missedTop = Object.entries(S.sp.missAll || {}).sort((a, b) => b[1] - a[1]).slice(0, 15);
   $('#app').innerHTML = `
     <div class="flex items-center justify-between mb-4">
-      <h1 class="text-2xl font-extrabold text-indigo-700">⚙️ Parent Settings</h1>
+      <h1 class="text-2xl font-extrabold text-indigo-700">⚙️ Parent Portal</h1>
       <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderHome()">← Done</button>
     </div>
 
     <div class="card mb-4">
-      <h3 class="font-extrabold text-slate-800 mb-2">🎁 100-Point Reward Goal Label</h3>
-      <div class="flex flex-wrap gap-2">
-        <input id="ps-goal" class="flex-1 min-w-[200px] p-2.5 rounded-xl border-2 border-slate-200 font-bold" value="${esc(S.rw.goal)}">
-        <button class="btn ok" onclick="S.rw.goal=$('#ps-goal').value.trim()||'Special Prize!';saveState();toast('Goal updated!');">Save Goal</button>
+      <h3 class="font-extrabold text-slate-800 mb-2">📈 Difficulty Progression (Medium → Harder)</h3>
+      <div class="p-3 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-900 mb-3">
+        Effective Today: <b>${esc(diff.label)}</b> (${diff.multiplier}× XP) • ${esc(diff.reason)}
       </div>
-      <div class="mt-3 text-xs font-bold text-slate-500">Current points: ${S.rw.pts}/100</div>
+      <div class="flex flex-wrap gap-2 mb-3">
+        ${[['auto','Auto (Medium → Harder)'],['medium','Always Medium'],['hard','Always Hard'],['very_hard','Very Hard']].map(([k, lbl]) => `
+          <button class="chip ${S.diff.mode === k ? 'on' : ''}" onclick="S.diff.mode='${k}';saveState();renderParentPortal();">${lbl}</button>
+        `).join('')}
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-bold text-slate-600">Auto Ramp Window:</span>
+        ${[[14,'14 Days'],[24,'24 Days'],[30,'30 Days'],['uil','Until Feb 28']].map(([v, lbl]) => `
+          <button class="chip ${String(S.diff.rampDays) === String(v) ? 'on' : ''}" onclick="S.diff.rampDays=${typeof v === 'number' ? v : `'${v}'`};saveState();renderParentPortal();">${lbl}</button>
+        `).join('')}
+      </div>
     </div>
 
     <div class="card mb-4">
-      <h3 class="font-extrabold text-slate-800 mb-2">🎤 UIL 600-Word Cycle Settings</h3>
-      <p class="text-xs font-semibold text-slate-500 mb-2">Words per daily batch (default 25):</p>
-      <div class="flex flex-wrap gap-2 mb-3">
-        ${[10, 15, 20, 25, 30].map(n => `<button class="chip ${S.hw.spellTarget === n ? 'on' : ''}" onclick="S.hw.spellTarget=${n};saveState();renderParentSettings();">${n}/day</button>`).join('')}
+      <h3 class="font-extrabold text-slate-800 mb-2">✖️ Daily Multiplication Tables Settings</h3>
+      <div class="flex flex-wrap gap-2">
+        ${[1,2,3,4,5].map(n => `
+          <button class="chip ${S.tables.batchSize === n ? 'on' : ''}" onclick="S.tables.batchSize=${n};S.hw.tablesTarget=${n};saveState();renderParentPortal();">${n} tables/day</button>
+        `).join('')}
       </div>
-      <p class="text-xs font-semibold text-slate-500 mb-2">Jump manually to Round / Day:</p>
-      <div class="flex flex-wrap items-center gap-2 mb-3">
+    </div>
+
+    <div class="card mb-4">
+      <h3 class="font-extrabold text-slate-800 mb-2">✉️ Parent Email (mailto:)</h3>
+      <div class="flex flex-wrap gap-2">
+        <input id="ps-email" type="email" class="flex-1 min-w-[220px] p-2.5 rounded-xl border-2 border-slate-200 font-bold" value="${esc(S.parentEmail || DEFAULT_PARENT_EMAIL)}">
+        <button class="btn ok" onclick="S.parentEmail=($('#ps-email').value||'').trim()||'${DEFAULT_PARENT_EMAIL}';saveState();toast('Email saved!');renderParentPortal();">Save</button>
+        <a class="btn" href="${esc(getMailtoUrl())}">Open Mail App</a>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <h3 class="font-extrabold text-slate-800 mb-2">🎁 100-Point Reward Goal &amp; UIL Batch</h3>
+      <div class="flex flex-wrap gap-2 mb-3">
+        <input id="ps-goal" class="flex-1 min-w-[200px] p-2.5 rounded-xl border-2 border-slate-200 font-bold" value="${esc(S.rw.goal)}">
+        <button class="btn ok" onclick="S.rw.goal=$('#ps-goal').value.trim()||'Special Prize!';saveState();toast('Goal updated!');">Save Goal</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
         <label class="text-xs font-bold">Round</label>
         <input id="ps-r" type="number" min="1" value="${sp.round}" class="w-20 p-2 rounded-xl border-2 border-slate-200 font-bold">
         <label class="text-xs font-bold">Day</label>
         <input id="ps-d" type="number" min="1" max="${sp.totalDays}" value="${sp.dayNum}" class="w-20 p-2 rounded-xl border-2 border-slate-200 font-bold">
         <button class="btn" style="padding:8px 14px;font-size:13px;" onclick="jumpBatch()">Jump</button>
       </div>
-      <p class="text-xs font-semibold text-slate-500 mb-2">Voice silence auto-submit timer:</p>
-      <div class="flex flex-wrap gap-2">
-        ${[[3000,'3.0s'],[4000,'4.0s'],[5000,'5.0s'],[6000,'6.0s']].map(([ms, l]) => `<button class="chip ${S.sp.voiceWait === ms ? 'on' : ''}" onclick="S.sp.voiceWait=${ms};saveState();renderParentSettings();">${l}</button>`).join('')}
-      </div>
-    </div>
-
-    <div class="card">
-      <h3 class="font-extrabold text-slate-800 mb-2">Most-Missed Words Across Rounds</h3>
-      ${missedTop.length ? `<div class="flex flex-wrap gap-2">${missedTop.map(([w, c]) => `<button class="chip" onclick="speak('${esc(w)}')">🔊 ${esc(w)} (${c}×)</button>`).join('')}</div>` : '<p class="text-sm text-slate-500">No missed words recorded yet!</p>'}
     </div>
   `;
 }
@@ -1161,18 +1502,13 @@ function jumpBatch() {
   const r = Math.max(1, Number($('#ps-r').value) || 1);
   const sp = spCycleInfo();
   const d = Math.max(1, Math.min(sp.totalDays, Number($('#ps-d').value) || 1));
-  S.sp.round = r;
-  S.sp.dayIdx = d - 1;
-  S.sp.lastAdv = '';
+  S.sp.round = r; S.sp.dayIdx = d - 1; S.sp.lastAdv = '';
   saveState();
   toast(`Jumped to Round ${r} • Day ${d}`);
-  renderParentSettings();
+  renderParentPortal();
 }
 
-// Start App
-window.addEventListener('DOMContentLoaded', () => {
-  renderHome();
-});
+window.addEventListener('DOMContentLoaded', renderHome);
 </script>
 </body>
 </html>
