@@ -1159,10 +1159,10 @@ function renderHome() {
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#ecfdf5);" onclick="renderTablesHub()">
         <div class="flex items-center justify-between">
           <span class="text-3xl">✖️</span>
-          <span class="chip">Today: ${assigned.join(', ')}×</span>
+          <span class="chip">Today: ${assigned.join(', ')}× • Random 2×–20×</span>
         </div>
         <div class="text-lg font-extrabold text-emerald-700 mt-1">Multiplication Tables (1×–20×)</div>
-        <div class="text-xs font-semibold text-slate-500 mt-1">Recite up to ×10 • Guided audio, tap-check &amp; quiz</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">Recite up to ×10 • Hide/Show Test &amp; Random Test</div>
       </button>
 
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#fdf2f8);" onclick="renderSpellHub()">
@@ -1466,6 +1466,592 @@ function finishMath() {
       </div>
     </div>
   `;
+}
+
+// ============================================================================
+//  MATH QUEST (Levels 1-8 + 18-Digit Keypad + iPad Scratchpad)
+// ============================================================================
+const MATH_LEVELS = [
+  { id: 1, name: 'Level 1: Place Value & Rounding', desc: 'Round tens, hundreds & thousands' },
+  { id: 2, name: 'Level 2: Addition & Subtraction', desc: 'Multi-digit sums & differences' },
+  { id: 3, name: 'Level 3: Multiplication Facts', desc: 'Fast 2×–12× and 2-digit × 1-digit' },
+  { id: 4, name: 'Level 4: Division Facts', desc: 'Exact quotients & fact families' },
+  { id: 5, name: 'Level 5: Equivalent Fractions', desc: 'Find the missing numerator' },
+  { id: 6, name: 'Level 6: Area & Perimeter', desc: 'Rectangles & squares' },
+  { id: 7, name: 'Level 7: Multi-Digit Multiply', desc: '2-digit × 2-digit challenges' },
+  { id: 8, name: 'Level 8: Mixed Challenge', desc: 'Combined skills scaled to difficulty' }
+];
+
+let MQ = { levelId: 1, idx: 0, ok: 0, total: 10, q: '', ans: '', hint: '', input: '', feedback: '', showScratch: true };
+let SCR = { tool: 'pen', color: '#1e3a8a', strokes: [], drawing: false, cur: null };
+
+function genMathQ(levelId) {
+  const diff = getEffectiveDifficulty();
+  const id = levelId === 8 ? randInt(1, 7) : levelId;
+  if (id === 1) {
+    const n = diff.tier === 1 ? randInt(12, 98) : diff.tier === 2 ? randInt(105, 985) : randInt(1200, 9899);
+    const place = diff.tier === 1 ? 10 : diff.tier === 2 ? 100 : 1000;
+    return { q: `Round ${n} to the nearest ${place}`, ans: String(Math.round(n / place) * place), hint: `Look at the digit to the right of the ${place}s place.` };
+  }
+  if (id === 2) {
+    const isAdd = Math.random() < 0.55;
+    const max = diff.tier === 1 ? 250 : diff.tier === 2 ? 999 : 4500;
+    let a = randInt(25, max), b = randInt(18, max);
+    if (!isAdd && b > a) [a, b] = [b, a];
+    return isAdd
+      ? { q: `${a} + ${b} = ?`, ans: String(a + b), hint: 'Line up ones, tens, and hundreds on the Scratchpad.' }
+      : { q: `${a} − ${b} = ?`, ans: String(a - b), hint: 'Check if you need to borrow/regroup.' };
+  }
+  if (id === 3) {
+    const a = diff.tier === 1 ? randInt(2, 12) : diff.tier === 2 ? randInt(11, 25) : randInt(15, 45);
+    const b = randInt(2, diff.tier === 3 ? 12 : 9);
+    return { q: `${a} × ${b} = ?`, ans: String(a * b), hint: 'Break into tens and ones (partial products).' };
+  }
+  if (id === 4) {
+    const d = randInt(2, diff.tier === 1 ? 9 : 12);
+    const q = randInt(2, diff.tier === 1 ? 12 : 25);
+    return { q: `${d * q} ÷ ${d} = ?`, ans: String(q), hint: `Think: ? × ${d} = ${d * q}` };
+  }
+  if (id === 5) {
+    const den = randInt(2, 8);
+    const num = randInt(1, den - 1);
+    const k = randInt(2, diff.tier === 1 ? 4 : 7);
+    return { q: `${num}/${den} = ?/${den * k}`, ans: String(num * k), hint: `Multiply top and bottom by ${k}.` };
+  }
+  if (id === 6) {
+    const l = randInt(4, diff.tier === 1 ? 12 : 24);
+    const w = randInt(3, diff.tier === 1 ? 10 : 18);
+    const isArea = Math.random() < 0.5;
+    return isArea
+      ? { q: `Area of rectangle: ${l} × ${w}`, ans: String(l * w), hint: 'Area = Length × Width.' }
+      : { q: `Perimeter of rectangle: ${l} by ${w}`, ans: String(2 * (l + w)), hint: 'Add all 4 sides together.' };
+  }
+  const a = randInt(12, diff.tier === 1 ? 25 : diff.tier === 2 ? 49 : 89);
+  const b = randInt(11, diff.tier === 1 ? 19 : 35);
+  return { q: `${a} × ${b} = ?`, ans: String(a * b), hint: 'Use area model / partial products on the Scratchpad.' };
+}
+
+function renderMathHub() {
+  stopVoice();
+  stopReciteAudio();
+  const activeDay = getActiveDay();
+  const L = ensureTodayLog(activeDay);
+  const diff = getEffectiveDifficulty();
+  $('#app').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div>
+        <h1 class="text-2xl font-extrabold text-indigo-700">🧮 Math Quest (Levels 1–8)</h1>
+        <p class="text-xs font-bold text-slate-500">Day: ${esc(activeDay === todayStr() ? 'Today' : activeDay)} • ${esc(diff.label)} (${diff.multiplier}×) • Progress: ${L.math.c}/${S.hw.mathTarget}</p>
+      </div>
+      <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderHome()">← Home</button>
+    </div>
+
+    <div class="card mb-4">
+      <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">Questions per session:</div>
+      <div class="flex flex-wrap gap-2">
+        ${[10, 20, 25, 30].map(n => `
+          <button class="chip ${Number(S.hw.mathTarget) === n ? 'on' : ''}" onclick="S.hw.mathTarget=${n};saveState();renderMathHub();">${n} Questions</button>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      ${MATH_LEVELS.map(lv => {
+        const st = L.math.byLevel && L.math.byLevel[lv.id];
+        return `
+          <button class="card card-tap" onclick="startMathLevel(${lv.id})">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-extrabold text-indigo-800">${esc(lv.name)}</div>
+              ${st ? `<span class="chip on">${st.ok}/${st.c}</span>` : ''}
+            </div>
+            <div class="text-xs font-semibold text-slate-500 mt-1">${esc(lv.desc)}</div>
+          </button>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function startMathLevel(levelId) {
+  const item = genMathQ(levelId);
+  MQ = {
+    levelId,
+    idx: 0,
+    ok: 0,
+    total: Math.max(1, Number(S.hw.mathTarget) || 10),
+    q: item.q,
+    ans: item.ans,
+    hint: item.hint,
+    input: '',
+    feedback: '',
+    showScratch: MQ.showScratch !== false
+  };
+  SCR.strokes = [];
+  renderMathPlay();
+}
+
+function mqKey(k) {
+  if (k === 'del') MQ.input = MQ.input.slice(0, -1);
+  else if (k === 'clr') MQ.input = '';
+  else if (MQ.input.length < 18) MQ.input += k;
+  const disp = $('#mq-disp');
+  if (disp) disp.textContent = MQ.input || '?';
+}
+
+function submitMath() {
+  if (!MQ.input) { toast('Enter your answer first!'); return; }
+  const isOk = MQ.input === MQ.ans;
+  const L = ensureTodayLog(getActiveDay());
+  L.math.c++;
+  if (!L.math.byLevel[MQ.levelId]) L.math.byLevel[MQ.levelId] = { c: 0, ok: 0 };
+  L.math.byLevel[MQ.levelId].c++;
+  if (isOk) {
+    MQ.ok++;
+    L.math.ok++;
+    L.math.byLevel[MQ.levelId].ok++;
+    S.xp += Math.round(10 * getEffectiveDifficulty().multiplier);
+    MQ.feedback = `<div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-center mt-3">✅ Awesome! <b>${esc(MQ.ans)}</b> is correct!</div>`;
+  } else {
+    MQ.feedback = `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 font-bold text-center mt-3">Answer: <b>${esc(MQ.ans)}</b> • ${esc(MQ.hint)}</div>`;
+  }
+  checkAwardDailyBonus(getActiveDay());
+  saveState();
+  renderMathPlay(true);
+}
+
+function nextMathQ() {
+  MQ.idx++;
+  if (MQ.idx >= MQ.total) { finishMath(); return; }
+  const item = genMathQ(MQ.levelId);
+  MQ.q = item.q; MQ.ans = item.ans; MQ.hint = item.hint; MQ.input = ''; MQ.feedback = '';
+  SCR.strokes = [];
+  renderMathPlay();
+}
+
+function toggleScratch() {
+  MQ.showScratch = !MQ.showScratch;
+  renderMathPlay(Boolean(MQ.feedback));
+}
+
+function setScratchTool(tool) {
+  SCR.tool = tool;
+  document.querySelectorAll('.scratch-tool[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+}
+
+function setScratchColor(color) {
+  SCR.color = color;
+  SCR.tool = 'pen';
+  document.querySelectorAll('.color-dot').forEach(b => b.classList.toggle('active', b.dataset.color === color));
+  setScratchTool('pen');
+}
+
+function redrawScratch() {
+  const cv = $('#scratch-cv');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  SCR.strokes.forEach(st => {
+    if (!st.pts.length) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalCompositeOperation = st.tool === 'eraser' ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = st.color;
+    ctx.lineWidth = st.tool === 'eraser' ? 22 : 3;
+    ctx.beginPath();
+    ctx.moveTo(st.pts[0].x, st.pts[0].y);
+    for (let i = 1; i < st.pts.length; i++) ctx.lineTo(st.pts[i].x, st.pts[i].y);
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function undoScratch() { SCR.strokes.pop(); redrawScratch(); }
+function clearScratch() { SCR.strokes = []; redrawScratch(); }
+
+function initScratchpad() {
+  const cv = $('#scratch-cv');
+  if (!cv) return;
+  const rect = cv.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.max(1, Math.round(rect.width * dpr));
+  cv.height = Math.max(1, Math.round(rect.height * dpr));
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  redrawScratch();
+
+  const getPt = (e) => {
+    const r = cv.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  cv.onpointerdown = (e) => {
+    e.preventDefault();
+    cv.setPointerCapture(e.pointerId);
+    SCR.drawing = true;
+    SCR.cur = { tool: SCR.tool, color: SCR.color, pts: [getPt(e)] };
+    SCR.strokes.push(SCR.cur);
+    redrawScratch();
+  };
+  cv.onpointermove = (e) => {
+    if (!SCR.drawing || !SCR.cur) return;
+    e.preventDefault();
+    SCR.cur.pts.push(getPt(e));
+    redrawScratch();
+  };
+  cv.onpointerup = cv.onpointercancel = () => { SCR.drawing = false; SCR.cur = null; };
+}
+
+function renderMathPlay(answered = false) {
+  const pct = Math.round((MQ.idx / MQ.total) * 100);
+  const lv = MATH_LEVELS.find(x => x.id === MQ.levelId) || MATH_LEVELS[0];
+  $('#app').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <h1 class="text-xl font-extrabold text-indigo-700">${esc(lv.name)} • Q${MQ.idx + 1}/${MQ.total}</h1>
+      <div class="flex gap-2">
+        <button class="btn alt" style="padding:6px 12px;font-size:12px;" onclick="toggleScratch()">${MQ.showScratch ? 'Hide Pad' : '✏️ Scratchpad'}</button>
+        <button class="btn alt" style="padding:6px 12px;font-size:12px;" onclick="renderMathHub()">Quit</button>
+      </div>
+    </div>
+    <div class="bar mb-4"><i style="width:${pct}%"></i></div>
+    <div class="grid grid-cols-1 ${MQ.showScratch ? 'md:grid-cols-2' : ''} gap-4 items-start">
+      <div class="card text-center">
+        <div class="text-2xl sm:text-3xl font-extrabold text-slate-800 my-3">${esc(MQ.q)}</div>
+        <div id="mq-disp" class="math-display">${esc(MQ.input || '?')}</div>
+        ${answered ? `
+          ${MQ.feedback}
+          <div class="flex justify-center mt-5">
+            <button class="btn ok" onclick="nextMathQ()">${MQ.idx + 1 >= MQ.total ? 'Finish 🏆' : 'Next Problem →'}</button>
+          </div>
+        ` : `
+          <div class="keypad">
+            ${['1','2','3','4','5','6','7','8','9'].map(k => `<button class="key-btn" onclick="mqKey('${k}')">${k}</button>`).join('')}
+            <button class="key-btn del" onclick="mqKey('clr')">C</button>
+            <button class="key-btn" onclick="mqKey('0')">0</button>
+            <button class="key-btn del" onclick="mqKey('del')">⌫</button>
+          </div>
+          <div class="flex justify-center mt-4">
+            <button class="btn ok" onclick="submitMath()">✓ Check Answer</button>
+          </div>
+        `}
+      </div>
+      ${MQ.showScratch ? `
+        <div class="scratch-wrap">
+          <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-slate-50 border-b border-slate-200">
+            <div class="flex items-center gap-1.5">
+              <button class="scratch-tool ${SCR.tool === 'pen' ? 'active' : ''}" data-tool="pen" onclick="setScratchTool('pen')">✏️ Pen</button>
+              <button class="scratch-tool ${SCR.tool === 'eraser' ? 'active' : ''}" data-tool="eraser" onclick="setScratchTool('eraser')">🧽 Erase</button>
+              <span class="color-dot ${SCR.color === '#1e3a8a' ? 'active' : ''}" data-color="#1e3a8a" style="background:#1e3a8a" onclick="setScratchColor('#1e3a8a')"></span>
+              <span class="color-dot ${SCR.color === '#7c3aed' ? 'active' : ''}" data-color="#7c3aed" style="background:#7c3aed" onclick="setScratchColor('#7c3aed')"></span>
+              <span class="color-dot ${SCR.color === '#dc2626' ? 'active' : ''}" data-color="#dc2626" style="background:#dc2626" onclick="setScratchColor('#dc2626')"></span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button class="scratch-tool" onclick="undoScratch()">↩ Undo</button>
+              <button class="scratch-tool" onclick="clearScratch()">🗑 Clear</button>
+            </div>
+          </div>
+          <canvas id="scratch-cv" class="scratch-canvas"></canvas>
+        </div>
+      ` : ''}
+    </div>
+  `;
+  if (MQ.showScratch) setTimeout(initScratchpad, 20);
+}
+
+// ============================================================================
+//  MULTIPLICATION TABLES (1x-20x up to x10 + Hide/Show Test + Random Test)
+// ============================================================================
+let TB = { curTable: 1, hideAnswers: false, activeRow: 0, rowStatus: {} };
+let RT = { items: [], idx: 0, score: 0, missed: [], scope: 'all20', feedback: '' };
+
+function renderTablesHub() {
+  stopVoice();
+  stopReciteAudio();
+  const activeDay = getActiveDay();
+  const L = ensureTodayLog(activeDay);
+  const assigned = getDailyTablesAssigned();
+  const mastered = Array.from({ length: 20 }, (_, i) => i + 1).filter(t => isTableMastered(t)).length;
+  $('#app').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div>
+        <h1 class="text-2xl font-extrabold text-emerald-700">✖️ Multiplication Tables (1×–20×)</h1>
+        <p class="text-xs font-bold text-slate-500">Day: ${esc(activeDay === todayStr() ? 'Today' : activeDay)} • ${mastered}/20 tables mastered • Each table recites ×1 through ×10</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn warn" style="padding:8px 14px;font-size:13px;" onclick="renderRandomTablesSetup()">🎲 Random Test (2×–20×)</button>
+        <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="S.tables.dayOffset=(Number(S.tables.dayOffset)||0)+S.tables.batchSize;saveState();renderTablesHub();">Next Daily Set →</button>
+        <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderHome()">← Home</button>
+      </div>
+    </div>
+
+    <div class="card mb-4" style="background:linear-gradient(135deg,#ecfdf5,#eef2ff);border-color:#a7f3d0;">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="font-extrabold text-emerald-900">Today's Assigned Tables (${assigned.length} tables)</div>
+        <span class="chip ${L.tables.randDone ? 'on' : ''}">${L.tables.randDone ? `✅ Daily Random Test Done (${L.tables.randOk}/${L.tables.randTotal})` : '⬜ Daily Random Test (2×–20×)'}</span>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        ${assigned.map(t => {
+          let c = 0; for (let m = 1; m <= 10; m++) if (S.tables.recited[`${t}-${m}`]) c++;
+          return `<button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="openTableView(${t})">${t}× Table (${c}/10)</button>`;
+        }).join('')}
+        <button class="btn ok" style="padding:8px 14px;font-size:13px;" onclick="openTableView(${assigned[0]})">▶ Start Reciting ${assigned[0]}×</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 class="font-extrabold text-slate-800 mb-3">All 20 Tables (Tap any table to recite ×1 to ×10)</h3>
+      <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
+        ${Array.from({ length: 20 }, (_, i) => i + 1).map(t => {
+          let c = 0; for (let m = 1; m <= 10; m++) if (S.tables.recited[`${t}-${m}`]) c++;
+          return `
+            <button class="p-3 rounded-2xl border-2 text-left transition ${c >= 10 ? 'bg-emerald-50 border-emerald-300' : 'bg-white border-slate-200 hover:border-indigo-300'}" onclick="openTableView(${t})">
+              <div class="font-extrabold text-slate-800">${t}× Table</div>
+              <div class="text-[11px] font-bold text-slate-500 mt-0.5">${c}/10 recited</div>
+              <div class="bar mt-1.5" style="height:6px;"><i style="width:${c * 10}%"></i></div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function openTableView(t) {
+  stopReciteAudio();
+  TB.curTable = t;
+  TB.activeRow = 0;
+  TB.rowStatus = {};
+  renderTableView();
+}
+
+function toggleTableHide() {
+  stopReciteAudio();
+  TB.hideAnswers = !TB.hideAnswers;
+  TB.rowStatus = {};
+  renderTableView();
+}
+
+function toggleReciteRow(m) {
+  const key = `${TB.curTable}-${m}`;
+  S.tables.recited[key] = !S.tables.recited[key];
+  saveState();
+  speak(`${TB.curTable} times ${m} is ${TB.curTable * m}`, 0.92);
+  renderTableView();
+}
+
+function checkTableRow(m) {
+  const inp = $(`#tb-in-${m}`);
+  const val = inp ? inp.value.trim() : '';
+  const isOk = Number(val) === TB.curTable * m;
+  TB.rowStatus[m] = isOk ? 'done' : 'wrong';
+  if (isOk) {
+    S.tables.recited[`${TB.curTable}-${m}`] = true;
+    S.xp += 3;
+    saveState();
+  }
+  renderTableView();
+}
+
+function checkAllTableRows() {
+  let ok = 0;
+  for (let m = 1; m <= 10; m++) {
+    const inp = $(`#tb-in-${m}`);
+    const val = inp ? inp.value.trim() : '';
+    if (Number(val) === TB.curTable * m) {
+      ok++;
+      TB.rowStatus[m] = 'done';
+      S.tables.recited[`${TB.curTable}-${m}`] = true;
+    } else if (val !== '') {
+      TB.rowStatus[m] = 'wrong';
+    }
+  }
+  saveState();
+  toast(`You got ${ok}/10 right!`);
+  if (ok === 10) launchConfetti(80);
+  renderTableView();
+}
+
+function startGuidedSpeak() {
+  stopReciteAudio();
+  const t = TB.curTable;
+  let m = 1;
+  function step() {
+    if (m > 10) { TB.activeRow = 0; renderTableView(); toast(`Finished reciting ${t}× table!`); return; }
+    TB.activeRow = m;
+    S.tables.recited[`${t}-${m}`] = true;
+    saveState();
+    renderTableView();
+    speak(`${t} times ${m} is ${t * m}`, 0.9, () => {
+      m++;
+      reciteTimer = setTimeout(step, 450);
+    });
+  }
+  step();
+}
+
+function renderTableView() {
+  const t = TB.curTable;
+  let recitedCount = 0;
+  for (let m = 1; m <= 10; m++) if (S.tables.recited[`${t}-${m}`]) recitedCount++;
+  $('#app').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div>
+        <h1 class="text-2xl font-extrabold text-emerald-700">${t}× Multiplication Table</h1>
+        <p class="text-xs font-bold text-slate-500">${recitedCount}/10 recited • Toggle Hide Answers to test yourself!</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn ${TB.hideAnswers ? 'ok' : 'warn'}" style="padding:8px 14px;font-size:13px;" onclick="toggleTableHide()">${TB.hideAnswers ? '👁️ Show Answers' : '🙈 Hide Answers (Test Mode)'}</button>
+        <button class="btn" style="padding:8px 14px;font-size:13px;" onclick="startGuidedSpeak()">🔊 Guided Speak</button>
+        <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderTablesHub()">← All Tables</button>
+      </div>
+    </div>
+
+    <div class="card space-y-2">
+      ${Array.from({ length: 10 }, (_, i) => i + 1).map(m => {
+        const key = `${t}-${m}`;
+        const done = !!S.tables.recited[key];
+        const st = TB.rowStatus[m] || '';
+        const cls = TB.activeRow === m ? 'active' : (st === 'wrong' ? 'wrong' : (done || st === 'done' ? 'done' : ''));
+        if (TB.hideAnswers) {
+          return `
+            <div class="recite-row ${cls}">
+              <div class="font-extrabold text-lg text-slate-800">${t} × ${m} =</div>
+              <div class="flex items-center gap-2">
+                <input id="tb-in-${m}" type="number" inputmode="numeric" class="w-20 p-1.5 rounded-xl border-2 border-indigo-200 text-center font-extrabold" placeholder="?" onkeydown="if(event.key==='Enter')checkTableRow(${m})">
+                <button class="btn ok" style="padding:6px 12px;font-size:12px;" onclick="checkTableRow(${m})">Check</button>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="recite-row ${cls}" onclick="toggleReciteRow(${m})">
+            <div class="font-extrabold text-lg text-slate-800">${t} × ${m} = <span class="text-emerald-700">${t * m}</span></div>
+            <span class="text-xs font-bold">${done ? '✅ Recited' : '🔊 Tap to recite'}</span>
+          </div>
+        `;
+      }).join('')}
+      ${TB.hideAnswers ? `<div class="pt-3 text-center"><button class="btn ok" onclick="checkAllTableRows()">✓ Check All Answers</button></div>` : ''}
+    </div>
+  `;
+}
+
+function renderRandomTablesSetup() {
+  stopReciteAudio();
+  $('#app').innerHTML = `
+    <div class="flex items-center justify-between mb-4">
+      <h1 class="text-2xl font-extrabold text-emerald-700">🎲 Random Tables Test</h1>
+      <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderTablesHub()">← Back</button>
+    </div>
+    <div class="card space-y-4">
+      <div>
+        <div class="text-xs font-extrabold uppercase text-slate-500 mb-2">Choose Range:</div>
+        <div class="flex flex-wrap gap-2">
+          <button class="chip ${RT.scope === 'all20' ? 'on' : ''}" onclick="RT.scope='all20';renderRandomTablesSetup();">Daily 2×–20× (Counts for Daily Quest)</button>
+          <button class="chip ${RT.scope === '1to12' ? 'on' : ''}" onclick="RT.scope='1to12';renderRandomTablesSetup();">1×–12×</button>
+          <button class="chip ${RT.scope === '11to20' ? 'on' : ''}" onclick="RT.scope='11to20';renderRandomTablesSetup();">11×–20×</button>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn ok" onclick="startRandomTablesTest(10)">Start 10 Questions</button>
+        <button class="btn" onclick="startRandomTablesTest(15)">Start 15 Questions</button>
+        <button class="btn warn" onclick="startRandomTablesTest(20)">Start 20 Questions</button>
+      </div>
+    </div>
+  `;
+}
+
+function startRandomTablesTest(count = 10, customItems = null) {
+  let items = customItems;
+  if (!items) {
+    const minT = RT.scope === '11to20' ? 11 : RT.scope === '1to12' ? 1 : 2;
+    const maxT = RT.scope === '1to12' ? 12 : 20;
+    items = [];
+    for (let i = 0; i < count; i++) {
+      const a = randInt(minT, maxT);
+      const b = randInt(1, 10);
+      items.push({ a, b, ans: a * b });
+    }
+  }
+  RT = { items, idx: 0, score: 0, missed: [], scope: RT.scope, feedback: '' };
+  renderRandomTablesPlay();
+}
+
+function submitRandomTablesAns() {
+  const inp = $('#rt-in');
+  const val = inp ? inp.value.trim() : '';
+  if (!val) { toast('Enter your answer!'); return; }
+  const item = RT.items[RT.idx];
+  const isOk = Number(val) === item.ans;
+  const L = ensureTodayLog(getActiveDay());
+  if (isOk) {
+    RT.score++;
+    S.xp += 6;
+    RT.feedback = `<div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-center mt-3">✅ Correct! ${item.a} × ${item.b} = <b>${item.ans}</b></div>`;
+  } else {
+    RT.missed.push(item);
+    const key = `${item.a}×${item.b}`;
+    L.tables.missedFacts[key] = (L.tables.missedFacts[key] || 0) + 1;
+    RT.feedback = `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 font-bold text-center mt-3">Answer: ${item.a} × ${item.b} = <b>${item.ans}</b></div>`;
+  }
+  saveState();
+  renderRandomTablesPlay(true);
+}
+
+function nextRandomTablesQ() {
+  RT.idx++;
+  RT.feedback = '';
+  if (RT.idx >= RT.items.length) {
+    const total = RT.items.length;
+    const acc = Math.round((RT.score / total) * 100);
+    const L = ensureTodayLog(getActiveDay());
+    L.tables.randDone = (L.tables.randDone || 0) + 1;
+    L.tables.randOk = (L.tables.randOk || 0) + RT.score;
+    L.tables.randTotal = (L.tables.randTotal || 0) + total;
+    checkAwardDailyBonus(getActiveDay());
+    saveState();
+    if (acc >= 80) launchConfetti(90);
+    $('#app').innerHTML = `
+      <div class="card text-center py-8">
+        <div class="text-5xl mb-2">${acc >= 80 ? '🏆' : '🌟'}</div>
+        <h2 class="text-2xl font-extrabold text-emerald-700">Random Tables Test Complete!</h2>
+        <p class="text-lg font-extrabold text-slate-700 mt-2">Score: ${RT.score} / ${total} (${acc}%)</p>
+        <div class="flex flex-wrap justify-center gap-3 mt-6">
+          ${RT.missed.length ? `<button class="btn warn" onclick="startRandomTablesTest(0, RT.missed.slice())">🔁 Retry ${RT.missed.length} Missed</button>` : ''}
+          <button class="btn ok" onclick="renderTablesHub()">Back to Tables</button>
+          <button class="btn alt" onclick="renderHome()">Home</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+  renderRandomTablesPlay();
+}
+
+function renderRandomTablesPlay(answered = false) {
+  const item = RT.items[RT.idx];
+  const pct = Math.round((RT.idx / RT.items.length) * 100);
+  $('#app').innerHTML = `
+    <div class="flex items-center justify-between mb-3">
+      <h1 class="text-xl font-extrabold text-emerald-700">🎲 Random Test • Q${RT.idx + 1}/${RT.items.length}</h1>
+      <button class="btn alt" style="padding:8px 14px;font-size:13px;" onclick="renderTablesHub()">Quit</button>
+    </div>
+    <div class="bar mb-4"><i style="width:${pct}%"></i></div>
+    <div class="card text-center py-6">
+      <div class="text-4xl font-extrabold text-slate-800 my-3">${item.a} × ${item.b} = ?</div>
+      ${answered ? `
+        ${RT.feedback}
+        <div class="flex justify-center mt-5">
+          <button class="btn ok" onclick="nextRandomTablesQ()">${RT.idx + 1 >= RT.items.length ? 'Finish Test 🏆' : 'Next Fact →'}</button>
+        </div>
+      ` : `
+        <input id="rt-in" type="number" inputmode="numeric" class="w-40 mx-auto p-3 rounded-2xl border-2 border-emerald-200 text-center text-2xl font-extrabold outline-none focus:border-emerald-500" placeholder="?" onkeydown="if(event.key==='Enter')submitRandomTablesAns()">
+        <div class="flex justify-center mt-4">
+          <button class="btn ok" onclick="submitRandomTablesAns()">✓ Check Answer</button>
+        </div>
+      `}
+    </div>
+  `;
+  const inp = $('#rt-in');
+  if (inp) inp.focus();
 }
 
 // ============================================================================
