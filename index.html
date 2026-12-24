@@ -1130,6 +1130,57 @@ function redrawPad(ctx, w, h) {
     if (s.pts.length < 2) return;
     ctx.beginPath();
     ctx.strokeStyle = s.color;
+    ctx.lineWidth = s.width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.moveTo(s.pts[0].x, s.pts[0].y);
+    for (let i = 1; i < s.pts.length; i++) ctx.lineTo(s.pts[i].x, s.pts[i].y);
+    ctx.stroke();
+  });
+}
+
+function padUndo() {
+  PAD.strokes.pop();
+  const c = $('#scratchCanvas');
+  if (!c) return;
+  const rect = c.getBoundingClientRect();
+  redrawPad(c.getContext('2d'), rect.width, rect.height);
+}
+
+function padClear() {
+  PAD.strokes = [];
+  const c = $('#scratchCanvas');
+  if (!c) return;
+  const rect = c.getBoundingClientRect();
+  redrawPad(c.getContext('2d'), rect.width, rect.height);
+}
+
+// ============================================================================
+//  PARENT PORTAL (PIN hidden from UI)
+// ============================================================================
+function openParentPin() {
+  $('#app').innerHTML = `
+    <div class="card max-w-sm mx-auto text-center py-8 mt-6">
+      <div class="text-4xl mb-2">🔐</div>
+      <h2 class="text-xl font-extrabold text-slate-900 mb-3">Enter Parent PIN</h2>
+      <input id="pinInp" type="password" inputmode="numeric" placeholder="PIN"
+        class="w-40 mx-auto block border-2 border-slate-300 rounded-xl px-3 py-2 text-center text-xl font-extrabold mb-3"
+        onkeydown="if(event.key==='Enter') checkParentPin()" />
+      <div class="flex justify-center gap-2">
+        <button class="btn ok" onclick="checkParentPin()">Unlock</button>
+        <button class="btn alt" onclick="renderHome()">Cancel</button>
+      </div>
+    </div>`;
+  setTimeout(() => { const inp = $('#pinInp'); if (inp) inp.focus(); }, 100);
+}
+
+function checkParentPin() {
+  const inp = $('#pinInp');
+  const val = (inp ? inp.value : '').trim();
+  if (val === (S.parentPin || '1234')) renderParentPortal();
+  else toast('Incorrect PIN');
+}
+
 function adjustRewardPoints(delta) {
   S.rewardPoints = Math.max(0, (Number(S.rewardPoints) || 0) + Number(delta));
   saveState();
