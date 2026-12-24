@@ -90,9 +90,9 @@
   .keypad-btn {
     background: #f8fafc;
     border: 1.5px solid #cbd5e1;
-    border-radius: 14px;
-    padding: 14px 0;
-    font-size: 20px;
+    border-radius: 12px;
+    padding: 9px 0;
+    font-size: 16px;
     font-weight: 800;
     color: #0f172a;
     cursor: pointer;
@@ -101,7 +101,7 @@
   .keypad-btn:active { background: #e2e8f0; transform: scale(0.96); }
   #scratchCanvas {
     width: 100%;
-    height: 260px;
+    height: 460px;
     background: #fffef5;
     border: 2px dashed #cbd5e1;
     border-radius: 16px;
@@ -187,7 +187,7 @@ function defaultState() {
     xp: 0,
     rewardPoints: 0,
     rewardGoal: 100,
-    rewardLabel: 'Special Reward!',
+    rewardLabel: 'Ice Cream or Boba 🍦🧋',
     redemptions: [],
     parentPin: '1234',
     parentEmail: DEFAULT_PARENT_EMAIL,
@@ -526,7 +526,10 @@ function renderHome() {
   const k = getActiveDay();
   const checklist = getMandatoryChecklist(k);
   const doneCount = checklist.filter(i => i.done).length;
+  const allDone = checklist.length > 0 && doneCount === checklist.length;
   const pct = Math.round((doneCount / checklist.length) * 100);
+  const dayLog = (S.logs && S.logs[k]) || {};
+  const fmtRec = (r) => r && r.total > 0 ? `✅ ${r.right}/${r.total} (${Math.round((r.right/r.total)*100)}%)` : '⬜ Pending';
   const assigned = getDailyTablesAssigned();
   const spInfo = spCycleInfo();
   const goal = Number(S.rewardGoal) || 100;
@@ -566,8 +569,8 @@ function renderHome() {
     <!-- Mandatory Daily Quest Checklist -->
     <div class="card mb-4">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <div class="text-sm font-black text-slate-900">✅ Mandatory Daily Quest (${doneCount}/${checklist.length})</div>
-        <span class="chip ${doneCount === checklist.length ? 'on' : ''}">${doneCount === checklist.length ? 'Bonus Earned (+5 pts)!' : `${checklist.length - doneCount} remaining`}</span>
+        <div class="text-sm font-black ${allDone ? 'text-emerald-700' : 'text-slate-900'}">${allDone ? '✅' : '⏳'} Mandatory Daily Quest (${doneCount}/${checklist.length})</div>
+        <span class="chip ${allDone ? 'on' : ''}">${allDone ? 'Bonus Earned (+5 pts)!' : `${checklist.length - doneCount} remaining`}</span>
       </div>
       <div class="bar mb-3"><i style="width:${pct}%"></i></div>
       <div class="flex flex-wrap gap-2">
@@ -580,16 +583,16 @@ function renderHome() {
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#eff6ff);" onclick="renderMathHub()">
         <div class="flex items-center justify-between">
           <span class="text-3xl">🧮</span>
-          <span class="chip on">${prefs.mathCount || 15} Qs • 8 Sections</span>
+          <span class="chip ${dayLog.math ? 'on' : ''}">${fmtRec(dayLog.math)}</span>
         </div>
         <div class="text-lg font-extrabold text-indigo-700 mt-1">Math Quest</div>
-        <div class="text-xs font-semibold text-slate-500 mt-1">Levels 1–8 • Includes iPad Calculation Scratchpad</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">${prefs.mathCount || 15} Qs • 8 Sections • Large iPad Scratchpad</div>
       </button>
 
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#fefce8);" onclick="startBrainTeaser()">
         <div class="flex items-center justify-between">
           <span class="text-3xl">💡</span>
-          <span class="chip">Logic &amp; Puzzles</span>
+          <span class="chip ${dayLog.brain ? 'on' : ''}">${fmtRec(dayLog.brain)}</span>
         </div>
         <div class="text-lg font-extrabold text-amber-700 mt-1">Brain Teasers</div>
         <div class="text-xs font-semibold text-slate-500 mt-1">5 daily word &amp; number challenges</div>
@@ -598,26 +601,26 @@ function renderHome() {
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#ecfdf5);" onclick="renderTablesHub()">
         <div class="flex items-center justify-between">
           <span class="text-3xl">✖️</span>
-          <span class="chip">Today: ${assigned.join(', ')}× • Random 2×–20×</span>
+          <span class="chip ${dayLog.tables ? 'on' : ''}">${fmtRec(dayLog.tables)}</span>
         </div>
         <div class="text-lg font-extrabold text-emerald-700 mt-1">Multiplication Tables (1×–20×)</div>
-        <div class="text-xs font-semibold text-slate-500 mt-1">Recite up to ×10 • Hide/Show Test &amp; Random Test</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">Today: ${assigned.join(', ')}× • Random Test 2×–20×</div>
       </button>
 
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#fdf2f8);" onclick="renderSpellHub()">
         <div class="flex items-center justify-between">
           <span class="text-3xl">🐝</span>
-          <span class="chip on">R${spInfo.round} • D${spInfo.day}/${spInfo.totalBatches}</span>
+          <span class="chip ${dayLog.spell ? 'on' : ''}">${fmtRec(dayLog.spell)}</span>
         </div>
         <div class="text-lg font-extrabold text-pink-700 mt-1">UIL Spelling (600 Words)</div>
-        <div class="text-xs font-semibold text-slate-500 mt-1">${spInfo.perDay} words/day • ${spInfo.daysLeft} days to Feb 28, 2027</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">R${spInfo.round} • D${spInfo.day}/${spInfo.totalBatches} • ${spInfo.daysLeft}d to Feb 28</div>
       </button>
 
       ${S.langPrefs.spanish ? `
         <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#fff7ed);" onclick="renderSpanishHub()">
           <div class="flex items-center justify-between">
             <span class="text-3xl">🇪🇸</span>
-            <span class="chip on">10 Words / Day</span>
+            <span class="chip ${S.spanish.quizDone && S.spanish.quizDone[k] ? 'on' : ''}">${S.spanish.quizDone && S.spanish.quizDone[k] ? '✅ Done' : '⬜ Pending'}</span>
           </div>
           <div class="text-lg font-extrabold text-orange-700 mt-1">Spanish Learning (Beginner)</div>
           <div class="text-xs font-semibold text-slate-500 mt-1">Day ${(S.spanish.dayIdx || 0) + 1} • Listen, pronounce &amp; random test</div>
@@ -816,14 +819,29 @@ function sendParentEmail() {
 function renderReview() {
   const k = getActiveDay();
   const d = (S.logs && S.logs[k]) || {};
+  const checklist = getMandatoryChecklist(k);
+  const doneCount = checklist.filter(i => i.done).length;
+  const allDone = checklist.length > 0 && doneCount === checklist.length;
+  const masteredTables = Array.from({ length: 20 }, (_, i) => i + 1).filter(isTableMastered).length;
+  const uniqueSpellWords = Object.keys(S.sp.completedWords || {}).length;
+  const spInfo = spCycleInfo();
+
   const sections = [
-    ['math', '🧮 Math Quest'],
-    ['brain', '💡 Brain Teasers'],
-    ['tables', '✖️ Random Tables (2×–20×)'],
-    ['spell', '🐝 UIL Spelling'],
-    ['cogat', '🧠 CogAT Prep'],
-    ['staar', '📝 STAAR Prep (TEKS)']
+    ['math', '🧮 Math Quest', `${(S.prepPrefs && S.prepPrefs.mathCount) || 15} Qs/session`],
+    ['brain', '💡 Brain Teasers', '5 daily puzzles'],
+    ['tables', '✖️ Random Tables (2×–20×)', `${masteredTables}/20 tables mastered`],
+    ['spell', '🐝 UIL Spelling', `R${spInfo.round} D${spInfo.day}/${spInfo.totalBatches} • ${uniqueSpellWords}/600 words`],
+    ['cogat', '🧠 CogAT Prep', `${(S.prepPrefs && S.prepPrefs.cogatCount) || 15} Qs/session`],
+    ['staar', '📝 STAAR Prep (TEKS)', `${(S.prepPrefs && S.prepPrefs.staarCount) || 15} Qs/session`]
   ];
+  const langRows = [];
+  if (S.langPrefs.spanish) langRows.push({ label: '🇪🇸 Spanish Test', done: !!(S.spanish.quizDone && S.spanish.quizDone[k]) });
+  ['japanese', 'hindi', 'mandarin'].forEach(lk => {
+    if (S.langPrefs[lk]) {
+      const lp = (S.langProgress && S.langProgress[lk]) || {};
+      langRows.push({ label: `${lk.charAt(0).toUpperCase() + lk.slice(1)} Test`, done: !!(lp.quizDone && lp.quizDone[k]) });
+    }
+  });
   const weak = sections.filter(([key]) => {
     const r = d[key];
     return r && r.total > 0 && (r.right / r.total) < 0.8;
@@ -833,7 +851,7 @@ function renderReview() {
     <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
       <div>
         <h1 class="text-2xl font-extrabold text-slate-900">📊 Daily Homework Review (${k})</h1>
-        <p class="text-xs font-bold text-slate-500">Accuracy summary, weak areas &amp; action steps</p>
+        <p class="text-xs font-bold text-slate-500">Overall: ${allDone ? '✅' : '⏳'} ${doneCount}/${checklist.length} mandatory items done • Reward: ${S.rewardPoints || 0}/${S.rewardGoal || 100} pts (${esc(S.rewardLabel)})</p>
       </div>
       <div class="flex gap-2">
         <button class="btn ok" onclick="sendParentEmail()">✉️ Email Parent</button>
@@ -842,18 +860,31 @@ function renderReview() {
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
-      ${sections.map(([key, lbl]) => {
+      ${sections.map(([key, lbl, sub]) => {
         const r = d[key];
         const pct = r && r.total ? Math.round((r.right / r.total) * 100) : 0;
         return `
           <div class="card">
-            <div class="text-sm font-extrabold text-slate-800">${lbl}</div>
+            <div class="flex items-center justify-between">
+              <div class="text-sm font-extrabold text-slate-800">${lbl}</div>
+              <span class="chip ${r ? 'on' : ''}">${r ? 'Done' : 'Pending'}</span>
+            </div>
             <div class="text-2xl font-black text-indigo-700 mt-1">${r ? `${r.right}/${r.total}` : '—'}</div>
-            <div class="text-xs font-bold text-slate-500 mb-2">${r ? `${pct}% accuracy` : 'Pending'}</div>
+            <div class="text-xs font-bold text-slate-500 mb-1">${r ? `${pct}% accuracy` : 'Not completed yet'}</div>
+            <div class="text-[11px] font-semibold text-slate-400 mb-2">${sub}</div>
             <div class="bar"><i style="width:${pct}%"></i></div>
           </div>`;
       }).join('')}
     </div>
+
+    ${langRows.length ? `
+      <div class="card mb-4">
+        <h3 class="font-extrabold text-slate-800 mb-2">🌍 Language Progress (${k})</h3>
+        <div class="flex flex-wrap gap-2">
+          ${langRows.map(l => `<span class="chip ${l.done ? 'on' : ''}">${l.done ? '✅' : '⬜'} ${l.label}</span>`).join('')}
+        </div>
+      </div>
+    ` : ''}
 
     <div class="card">
       <h3 class="font-extrabold text-slate-800 mb-2">🎯 Weak Areas &amp; Next Steps</h3>
@@ -1030,24 +1061,24 @@ function renderMathPlay(answered = false) {
       </div>
     </div>
     <div class="bar mb-4"><i style="width:${pct}%"></i></div>
-    <div class="grid grid-cols-1 ${MQ.showPad ? 'lg:grid-cols-2' : ''} gap-4">
-      <div class="card">
-        <div class="text-3xl font-black text-center text-slate-900 my-3">${esc(item.q)}</div>
-        <div id="mqDisp" class="w-full text-right bg-slate-100 border-2 border-slate-200 rounded-2xl px-4 py-3 font-black text-indigo-700 mb-3" style="font-size:clamp(20px,4vw,30px);word-break:break-all;">${esc(MQ.input || '0')}</div>
+    <div class="grid grid-cols-1 ${MQ.showPad ? 'lg:grid-cols-12' : ''} gap-4">
+      <div class="card ${MQ.showPad ? 'lg:col-span-4' : ''}">
+        <div class="text-2xl font-black text-center text-slate-900 my-2">${esc(item.q)}</div>
+        <div id="mqDisp" class="w-full text-right bg-slate-100 border-2 border-slate-200 rounded-xl px-3 py-2 font-black text-indigo-700 mb-2.5" style="font-size:clamp(18px,3vw,24px);word-break:break-all;">${esc(MQ.input || '0')}</div>
         ${answered ? `
           ${MQ.feedback}
-          <button class="btn ok w-full mt-4" onclick="mqNext()">${MQ.idx + 1 >= MQ.items.length ? 'Finish Math 🏆' : 'Next Problem →'}</button>
+          <button class="btn ok w-full mt-3" onclick="mqNext()">${MQ.idx + 1 >= MQ.items.length ? 'Finish Math 🏆' : 'Next Problem →'}</button>
         ` : `
-          <div class="grid grid-cols-3 gap-2 mb-3">
+          <div class="grid grid-cols-3 gap-1.5 mb-2.5">
             ${['7','8','9','4','5','6','1','2','3','C','0','B'].map(k => `<button class="keypad-btn" onclick="mqKey('${k}')">${k==='B'?'⌫':k}</button>`).join('')}
           </div>
-          <button class="btn ok w-full" style="padding:14px;font-size:16px;" onclick="mqSubmit()">✓ Submit Answer</button>
+          <button class="btn ok w-full" style="padding:11px;font-size:14px;" onclick="mqSubmit()">✓ Submit Answer</button>
         `}
       </div>
       ${MQ.showPad ? `
-        <div class="card">
+        <div class="card lg:col-span-8">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <div class="text-xs font-extrabold text-slate-600">✏️ iPad Scratchpad</div>
+            <div class="text-xs font-extrabold text-slate-600">✏️ Large iPad Scratchpad</div>
             <div class="flex flex-wrap gap-1">
               <button class="chip ${!PAD.erasing && PAD.color==='#1e3a8a' ? 'on' : ''}" onclick="PAD.erasing=false;PAD.color='#1e3a8a';">Blue</button>
               <button class="chip ${!PAD.erasing && PAD.color==='#7c3aed' ? 'on' : ''}" onclick="PAD.erasing=false;PAD.color='#7c3aed';">Purple</button>
@@ -1099,35 +1130,11 @@ function redrawPad(ctx, w, h) {
     if (s.pts.length < 2) return;
     ctx.beginPath();
     ctx.strokeStyle = s.color;
-    ctx.lineWidth = s.width;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.moveTo(s.pts[0].x, s.pts[0].y);
-    for (let i = 1; i < s.pts.length; i++) ctx.lineTo(s.pts[i].x, s.pts[i].y);
-    ctx.stroke();
-  });
-}
-
-function padUndo() {
-  PAD.strokes.pop();
-  const c = $('#scratchCanvas');
-  if (c) { const r = c.getBoundingClientRect(); redrawPad(c.getContext('2d'), r.width, r.height); }
-}
-
-function padClear() {
-  PAD.strokes = [];
-  const c = $('#scratchCanvas');
-  if (c) { const r = c.getBoundingClientRect(); redrawPad(c.getContext('2d'), r.width, r.height); }
-}
-
-// ============================================================================
-//  PARENT PORTAL (PIN hidden from prompt)
-// ============================================================================
-function openParentPin() {
-  const pin = prompt('Enter Parent PIN:');
-  if (pin === null) return;
-  if (pin === (S.parentPin || '1234')) renderParentPortal();
-  else toast('Incorrect PIN');
+function adjustRewardPoints(delta) {
+  S.rewardPoints = Math.max(0, (Number(S.rewardPoints) || 0) + Number(delta));
+  saveState();
+  toast(`${delta >= 0 ? '+' : ''}${delta} pts! Total: ${S.rewardPoints}/${S.rewardGoal || 100}`);
+  renderParentPortal();
 }
 
 function renderParentPortal() {
@@ -1135,6 +1142,30 @@ function renderParentPortal() {
     <div class="flex items-center justify-between mb-4">
       <h1 class="text-2xl font-extrabold text-slate-900">🔐 Parent Portal</h1>
       <button class="btn alt" onclick="renderHome()">← Home</button>
+    </div>
+
+    <div class="card mb-4" style="background:linear-gradient(135deg,#fffbeb,#fef3c7);border-color:#fde68a;">
+      <h3 class="font-extrabold text-amber-900 mb-2">🏆 Reward Points &amp; 100-Point Goal</h3>
+      <div class="text-xs font-bold text-amber-800 mb-3">Current: <b>${S.rewardPoints || 0}</b> / <b>${S.rewardGoal || 100}</b> pts • Prize: <b>${esc(S.rewardLabel)}</b></div>
+      <div class="flex flex-wrap gap-2 mb-3">
+        <button class="btn ok" style="padding:7px 12px;font-size:12px;" onclick="adjustRewardPoints(1)">+1 pt</button>
+        <button class="btn ok" style="padding:7px 12px;font-size:12px;" onclick="adjustRewardPoints(5)">+5 pts</button>
+        <button class="btn ok" style="padding:7px 12px;font-size:12px;" onclick="adjustRewardPoints(10)">+10 pts</button>
+        <button class="btn danger" style="padding:7px 12px;font-size:12px;" onclick="adjustRewardPoints(-1)">-1 pt</button>
+        <button class="btn danger" style="padding:7px 12px;font-size:12px;" onclick="adjustRewardPoints(-5)">-5 pts</button>
+      </div>
+      <div class="flex flex-wrap gap-2 mb-3">
+        <input id="pBonusAmt" type="number" placeholder="Custom pts" class="w-32 border-2 border-amber-200 rounded-xl px-3 py-1.5 font-semibold bg-white" />
+        <button class="btn ok" style="padding:7px 12px;font-size:12px;" onclick="adjustRewardPoints(Math.abs(Number($('#pBonusAmt').value)||0))">Add Bonus</button>
+        <button class="btn danger" style="padding:7px 12px;font-size:12px;" onclick="adjustRewardPoints(-Math.abs(Number($('#pBonusAmt').value)||0))">Subtract Missing</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <input id="pRewardLabel" type="text" value="${esc(S.rewardLabel)}" placeholder="e.g. Ice Cream or Boba 🍦🧋" class="border-2 border-amber-200 rounded-xl px-3 py-2 font-semibold bg-white" />
+        <div class="flex gap-2">
+          <input id="pRewardGoal" type="number" value="${Number(S.rewardGoal)||100}" class="w-28 border-2 border-amber-200 rounded-xl px-3 py-2 font-semibold bg-white" />
+          <button class="btn warn flex-1" onclick="S.rewardLabel=$('#pRewardLabel').value.trim()||'Ice Cream or Boba 🍦🧋';S.rewardGoal=Math.max(10,Number($('#pRewardGoal').value)||100);saveState();toast('Reward goal saved!');renderParentPortal();">Save Goal</button>
+        </div>
+      </div>
     </div>
 
     <div class="card mb-4">
