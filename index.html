@@ -203,11 +203,21 @@ function defaultState() {
       mandarin: false
     },
     prepPrefs: {
+      math: true,
+      brain: true,
+      tables: true,
+      spell: true,
       cogat: true,
       staar: true,
       cogatCount: 15,
       staarCount: 15,
-      mathCount: 15
+      mathCount: 15,
+      speech: true,
+      yoga: true,
+      tkd: true,
+      science: true,
+      music: true,
+      art: true
     },
     tables: {
       dayOffset: 0,
@@ -354,13 +364,20 @@ function getEffectiveDifficulty() {
 function getMandatoryChecklist(dayKey) {
   const k = dayKey || getActiveDay();
   const d = (S.logs && S.logs[k]) || {};
-  const prefs = S.prepPrefs || { cogat: true, staar: true, cogatCount: 15, staarCount: 15, mathCount: 15 };
-  const items = [
-    { key: 'math', label: `Math Quest (${prefs.mathCount || 15} Qs)`, done: !!(d.math && d.math.total > 0) },
-    { key: 'brain', label: 'Brain Teasers', done: !!(d.brain && d.brain.total > 0) },
-    { key: 'tables', label: 'Random Tables (2×–20×)', done: !!(d.tables && d.tables.total > 0) },
-    { key: 'spell', label: `UIL Spelling (${S.sp.perDay || 25} words)`, done: !!(d.spell && d.spell.total > 0) }
-  ];
+  const prefs = S.prepPrefs || { math: true, brain: true, tables: true, spell: true, cogat: true, staar: true, cogatCount: 15, staarCount: 15, mathCount: 15, speech: true, yoga: true, tkd: true, science: true };
+  const items = [];
+  if (prefs.math !== false) {
+    items.push({ key: 'math', label: `Math Quest (${prefs.mathCount || 15} Qs)`, done: !!(d.math && d.math.total > 0) });
+  }
+  if (prefs.brain !== false) {
+    items.push({ key: 'brain', label: 'Brain Teasers', done: !!(d.brain && d.brain.total > 0) });
+  }
+  if (prefs.tables !== false) {
+    items.push({ key: 'tables', label: 'Random Tables (2×–20×)', done: !!(d.tables && d.tables.total > 0) });
+  }
+  if (prefs.spell !== false) {
+    items.push({ key: 'spell', label: `UIL Spelling (${S.sp.perDay || 25} words)`, done: !!(d.spell && d.spell.total > 0) });
+  }
   if (S.langPrefs.spanish) {
     items.push({ key: 'spanish', label: 'Spanish Test', done: !!(S.spanish.quizDone && S.spanish.quizDone[k]) });
   }
@@ -375,6 +392,24 @@ function getMandatoryChecklist(dayKey) {
   }
   if (prefs.staar) {
     items.push({ key: 'staar', label: `STAAR Prep (${prefs.staarCount || 15} Qs)`, done: !!(d.staar && d.staar.total > 0) });
+  }
+  if (prefs.speech !== false) {
+    items.push({ key: 'speech', label: 'Speech & Debate (10m)', done: !!(d.speech && d.speech.done) });
+  }
+  if (prefs.yoga !== false) {
+    items.push({ key: 'yoga', label: 'Yoga Practice (10m)', done: !!(d.yoga && d.yoga.done) });
+  }
+  if (prefs.tkd !== false) {
+    items.push({ key: 'tkd', label: 'Taekwondo (10m)', done: !!(d.tkd && d.tkd.done) });
+  }
+  if (prefs.science !== false) {
+    items.push({ key: 'science', label: 'Science & Elements', done: !!(d.science && d.science.total > 0) });
+  }
+  if (prefs.music !== false) {
+    items.push({ key: 'music', label: 'Music Practice (10m)', done: !!(d.music && d.music.done) });
+  }
+  if (prefs.art !== false) {
+    items.push({ key: 'art', label: 'Art Studio (10m)', done: !!(d.art && d.art.done) });
   }
   return items;
 }
@@ -580,6 +615,7 @@ function renderHome() {
 
     <!-- Activity Tiles Grid -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+      ${prefs.math !== false ? `
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#eff6ff);" onclick="renderMathHub()">
         <div class="flex items-center justify-between">
           <span class="text-3xl">🧮</span>
@@ -588,7 +624,9 @@ function renderHome() {
         <div class="text-lg font-extrabold text-indigo-700 mt-1">Math Quest</div>
         <div class="text-xs font-semibold text-slate-500 mt-1">${prefs.mathCount || 15} Qs • 8 Sections • Large iPad Scratchpad</div>
       </button>
+      ` : ''}
 
+      ${prefs.brain !== false ? `
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#fefce8);" onclick="startBrainTeaser()">
         <div class="flex items-center justify-between">
           <span class="text-3xl">💡</span>
@@ -597,7 +635,9 @@ function renderHome() {
         <div class="text-lg font-extrabold text-amber-700 mt-1">Brain Teasers</div>
         <div class="text-xs font-semibold text-slate-500 mt-1">5 daily word &amp; number challenges</div>
       </button>
+      ` : ''}
 
+      ${prefs.tables !== false ? `
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#ecfdf5);" onclick="renderTablesHub()">
         <div class="flex items-center justify-between">
           <span class="text-3xl">✖️</span>
@@ -606,7 +646,9 @@ function renderHome() {
         <div class="text-lg font-extrabold text-emerald-700 mt-1">Multiplication Tables (1×–20×)</div>
         <div class="text-xs font-semibold text-slate-500 mt-1">Today: ${assigned.join(', ')}× • Random Test 2×–20×</div>
       </button>
+      ` : ''}
 
+      ${prefs.spell !== false ? `
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#fdf2f8);" onclick="renderSpellHub()">
         <div class="flex items-center justify-between">
           <span class="text-3xl">🐝</span>
@@ -615,6 +657,7 @@ function renderHome() {
         <div class="text-lg font-extrabold text-pink-700 mt-1">UIL Spelling (600 Words)</div>
         <div class="text-xs font-semibold text-slate-500 mt-1">R${spInfo.round} • D${spInfo.day}/${spInfo.totalBatches} • ${spInfo.daysLeft}d to Feb 28</div>
       </button>
+      ` : ''}
 
       ${S.langPrefs.spanish ? `
         <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#fff7ed);" onclick="renderSpanishHub()">
@@ -629,66 +672,143 @@ function renderHome() {
 
       ${renderExtraLanguageTiles()}
       ${renderPrepTiles()}
+      ${renderAllRoundTiles()}
     </div>
   `;
 }
 
 function setActiveDay(off) {
-  S.activeDayOffset = off;
+  S.activeDayOffset = Number(off) || 0;
   saveState();
   renderHome();
 }
 
 function renderExtraLanguageTiles() {
-  const langs = [
-    { key: 'japanese', icon: '🇯🇵', name: 'Japanese', color: 'text-rose-700', bg: '#fff1f2' },
-    { key: 'hindi', icon: '🇮🇳', name: 'Hindi', color: 'text-amber-700', bg: '#fffbeb' },
-    { key: 'mandarin', icon: '🇨🇳', name: 'Mandarin', color: 'text-red-700', bg: '#fef2f2' }
-  ];
-  return langs
-    .filter(l => S.langPrefs && S.langPrefs[l.key])
-    .map(l => {
-      const lp = (S.langProgress && S.langProgress[l.key]) || {};
-      const dayNum = (lp.dayIdx || 0) + 1;
-      return `
-        <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,${l.bg});" onclick="renderExtraLangHub('${l.key}')">
-          <div class="flex items-center justify-between">
-            <span class="text-3xl">${l.icon}</span>
-            <span class="chip on">10 Words / Day</span>
-          </div>
-          <div class="text-lg font-extrabold ${l.color} mt-1">${l.name} Learning (Beginner)</div>
-          <div class="text-xs font-semibold text-slate-500 mt-1">Day ${dayNum} • Listen, pronounce &amp; random test</div>
-        </button>
-      `;
-    }).join('');
+  const k = getActiveDay();
+  const meta = {
+    japanese: { icon: '🇯🇵', name: 'Japanese', color: 'text-rose-700', bg: '#fff1f2' },
+    hindi: { icon: '🇮🇳', name: 'Hindi', color: 'text-amber-700', bg: '#fffbeb' },
+    mandarin: { icon: '🇨🇳', name: 'Mandarin', color: 'text-red-700', bg: '#fef2f2' }
+  };
+  return ['japanese', 'hindi', 'mandarin'].map(lk => {
+    if (!S.langPrefs[lk]) return '';
+    const m = meta[lk];
+    const lp = (S.langProgress && S.langProgress[lk]) || {};
+    const done = !!(lp.quizDone && lp.quizDone[k]);
+    return `
+      <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,${m.bg});" onclick="renderExtraLangHub('${lk}')">
+        <div class="flex items-center justify-between">
+          <span class="text-3xl">${m.icon}</span>
+          <span class="chip ${done ? 'on' : ''}">${done ? '✅ Done' : '⬜ Pending'}</span>
+        </div>
+        <div class="text-lg font-extrabold ${m.color} mt-1">${m.name} Learning (Beginner)</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">Listen, pronounce &amp; random test</div>
+      </button>`;
+  }).join('');
 }
 
 function renderPrepTiles() {
-  const prefs = S.prepPrefs || { cogat: true, staar: true, cogatCount: 15, staarCount: 15 };
+  const k = getActiveDay();
+  const d = (S.logs && S.logs[k]) || {};
+  const prefs = S.prepPrefs || {};
+  const fmt = (r) => r && r.total > 0 ? `✅ ${r.right}/${r.total} (${Math.round((r.right / r.total) * 100)}%)` : '⬜ Pending';
   let html = '';
   if (prefs.cogat) {
     html += `
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#f5f3ff);" onclick="startPrepSession('cogat')">
         <div class="flex items-center justify-between">
           <span class="text-3xl">🧠</span>
-          <span class="chip on">${prefs.cogatCount || 15} Qs</span>
+          <span class="chip ${d.cogat ? 'on' : ''}">${fmt(d.cogat)}</span>
         </div>
         <div class="text-lg font-extrabold text-violet-700 mt-1">CogAT Prep</div>
-        <div class="text-xs font-semibold text-slate-500 mt-1">Analogies, patterns &amp; number puzzles</div>
-      </button>
-    `;
+        <div class="text-xs font-semibold text-slate-500 mt-1">${prefs.cogatCount || 15} Qs • Analogies, patterns &amp; logic</div>
+      </button>`;
   }
   if (prefs.staar) {
     html += `
       <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#f0f9ff);" onclick="startPrepSession('staar')">
         <div class="flex items-center justify-between">
           <span class="text-3xl">📝</span>
-          <span class="chip on">${prefs.staarCount || 15} Qs</span>
+          <span class="chip ${d.staar ? 'on' : ''}">${fmt(d.staar)}</span>
         </div>
         <div class="text-lg font-extrabold text-sky-700 mt-1">STAAR Prep (TEKS)</div>
-        <div class="text-xs font-semibold text-slate-500 mt-1">3rd grade math &amp; reading practice</div>
-      </button>
-    `;
+        <div class="text-xs font-semibold text-slate-500 mt-1">${prefs.staarCount || 15} Qs • Math &amp; Reading practice</div>
+      </button>`;
+  }
+  return html;
+}
+
+function renderAllRoundTiles() {
+  const k = getActiveDay();
+  const d = (S.logs && S.logs[k]) || {};
+  const prefs = S.prepPrefs || {};
+  let html = '';
+  if (prefs.speech !== false) {
+    html += `
+      <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#fdf4ff);" onclick="renderSpeechHub()">
+        <div class="flex items-center justify-between">
+          <span class="text-3xl">🎙️</span>
+          <span class="chip ${d.speech && d.speech.done ? 'on' : ''}">${d.speech && d.speech.done ? '✅ Done' : '10 min'}</span>
+        </div>
+        <div class="text-lg font-extrabold text-fuchsia-700 mt-1">Speech &amp; Debate</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">Daily prompt, OREO method &amp; 10-min timer</div>
+      </button>`;
+  }
+  if (prefs.yoga !== false) {
+    html += `
+      <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#f0fdfa);" onclick="renderActivityTimer('yoga','Yoga Practice','🧘',10,['Mountain Pose','Tree Pose','Cat-Cow Stretch','Child’s Pose','Deep Belly Breaths'])">
+        <div class="flex items-center justify-between">
+          <span class="text-3xl">🧘</span>
+          <span class="chip ${d.yoga && d.yoga.done ? 'on' : ''}">${d.yoga && d.yoga.done ? '✅ Done' : '10 min'}</span>
+        </div>
+        <div class="text-lg font-extrabold text-teal-700 mt-1">Yoga Practice</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">10-minute calm focus &amp; stretching timer</div>
+      </button>`;
+  }
+  if (prefs.tkd !== false) {
+    html += `
+      <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#fff1f2);" onclick="renderActivityTimer('tkd','Taekwondo Practice','🥋',10,['Warm-up Jumping Jacks','Front Kick (10 each leg)','Side Kick (10 each leg)','Low/High Blocks','Poomsae / Form Focus'])">
+        <div class="flex items-center justify-between">
+          <span class="text-3xl">🥋</span>
+          <span class="chip ${d.tkd && d.tkd.done ? 'on' : ''}">${d.tkd && d.tkd.done ? '✅ Done' : '10 min'}</span>
+        </div>
+        <div class="text-lg font-extrabold text-rose-700 mt-1">Taekwondo Practice</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">10-minute kicks, blocks &amp; form timer</div>
+      </button>`;
+  }
+  if (prefs.science !== false) {
+    const r = d.science;
+    html += `
+      <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#ecfeff);" onclick="renderScienceHub()">
+        <div class="flex items-center justify-between">
+          <span class="text-3xl">🧪</span>
+          <span class="chip ${r ? 'on' : ''}">${r ? `✅ ${r.right}/${r.total}` : '⬜ Pending'}</span>
+        </div>
+        <div class="text-lg font-extrabold text-cyan-700 mt-1">Science &amp; Elements</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">Daily elements with symbols, icons &amp; quiz</div>
+      </button>`;
+  }
+  if (prefs.music !== false) {
+    html += `
+      <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#eef2ff);" onclick="renderActivityTimer('music','Music Practice','🎵',10,['Posture & Breath Warm-up','Scales or Basic Chords (3 min)','Practice Today’s Song Slowly','Play with Steady Rhythm','Perform Once Without Stopping'])">
+        <div class="flex items-center justify-between">
+          <span class="text-3xl">🎵</span>
+          <span class="chip ${d.music && d.music.done ? 'on' : ''}">${d.music && d.music.done ? '✅ Done' : '10 min'}</span>
+        </div>
+        <div class="text-lg font-extrabold text-indigo-700 mt-1">Music Practice</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">10-minute instrument, rhythm &amp; song timer</div>
+      </button>`;
+  }
+  if (prefs.art !== false) {
+    html += `
+      <button class="card card-tap" style="background:linear-gradient(135deg,#ffffff,#fff1f2);" onclick="renderArtHub()">
+        <div class="flex items-center justify-between">
+          <span class="text-3xl">🎨</span>
+          <span class="chip ${d.art && d.art.done ? 'on' : ''}">${d.art && d.art.done ? '✅ Done' : '10 min'}</span>
+        </div>
+        <div class="text-lg font-extrabold text-rose-700 mt-1">Art Studio</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">Copy the daily reference on the scratchpad</div>
+      </button>`;
   }
   return html;
 }
@@ -1237,11 +1357,21 @@ function renderParentPortal() {
     </div>
 
     <div class="card mb-4">
-      <h3 class="font-extrabold text-slate-800 mb-2">🎯 Comprehensive Prep Controls (CogAT &amp; STAAR)</h3>
-      <p class="text-xs font-semibold text-slate-500 mb-3">All enabled tests are <b>mandatory</b> before the +5 Daily Bonus is awarded.</p>
+      <h3 class="font-extrabold text-slate-800 mb-2">🎯 Daily Homework Tiles (Enable / Disable for Busy Days)</h3>
+      <p class="text-xs font-semibold text-slate-500 mb-3">Disabled tiles are hidden from Home. The <b>+5 Daily Bonus</b> automatically adjusts to require <b>only the enabled tiles</b>.</p>
       <div class="flex flex-wrap gap-2 mb-3">
+        <button class="chip ${S.prepPrefs.math!==false?'on':''}" onclick="S.prepPrefs.math=(S.prepPrefs.math===false);saveState();renderParentPortal();">${S.prepPrefs.math!==false?'✅ ':''}🧮 Math Quest</button>
+        <button class="chip ${S.prepPrefs.brain!==false?'on':''}" onclick="S.prepPrefs.brain=(S.prepPrefs.brain===false);saveState();renderParentPortal();">${S.prepPrefs.brain!==false?'✅ ':''}💡 Brain Teasers</button>
+        <button class="chip ${S.prepPrefs.tables!==false?'on':''}" onclick="S.prepPrefs.tables=(S.prepPrefs.tables===false);saveState();renderParentPortal();">${S.prepPrefs.tables!==false?'✅ ':''}✖️ Multiplication Tables</button>
+        <button class="chip ${S.prepPrefs.spell!==false?'on':''}" onclick="S.prepPrefs.spell=(S.prepPrefs.spell===false);saveState();renderParentPortal();">${S.prepPrefs.spell!==false?'✅ ':''}🐝 UIL Spelling</button>
         <button class="chip ${S.prepPrefs.cogat?'on':''}" onclick="S.prepPrefs.cogat=!S.prepPrefs.cogat;saveState();renderParentPortal();">${S.prepPrefs.cogat?'✅ ':''}🧠 CogAT Prep</button>
         <button class="chip ${S.prepPrefs.staar?'on':''}" onclick="S.prepPrefs.staar=!S.prepPrefs.staar;saveState();renderParentPortal();">${S.prepPrefs.staar?'✅ ':''}📝 STAAR Prep</button>
+        <button class="chip ${S.prepPrefs.speech!==false?'on':''}" onclick="S.prepPrefs.speech=(S.prepPrefs.speech===false);saveState();renderParentPortal();">${S.prepPrefs.speech!==false?'✅ ':''}🎙️ Speech &amp; Debate (10m)</button>
+        <button class="chip ${S.prepPrefs.yoga!==false?'on':''}" onclick="S.prepPrefs.yoga=(S.prepPrefs.yoga===false);saveState();renderParentPortal();">${S.prepPrefs.yoga!==false?'✅ ':''}🧘 Yoga (10m)</button>
+        <button class="chip ${S.prepPrefs.tkd!==false?'on':''}" onclick="S.prepPrefs.tkd=(S.prepPrefs.tkd===false);saveState();renderParentPortal();">${S.prepPrefs.tkd!==false?'✅ ':''}🥋 Taekwondo (10m)</button>
+        <button class="chip ${S.prepPrefs.science!==false?'on':''}" onclick="S.prepPrefs.science=(S.prepPrefs.science===false);saveState();renderParentPortal();">${S.prepPrefs.science!==false?'✅ ':''}🧪 Science &amp; Elements</button>
+        <button class="chip ${S.prepPrefs.music!==false?'on':''}" onclick="S.prepPrefs.music=(S.prepPrefs.music===false);saveState();renderParentPortal();">${S.prepPrefs.music!==false?'✅ ':''}🎵 Music Practice (10m)</button>
+        <button class="chip ${S.prepPrefs.art!==false?'on':''}" onclick="S.prepPrefs.art=(S.prepPrefs.art===false);saveState();renderParentPortal();">${S.prepPrefs.art!==false?'✅ ':''}🎨 Art Studio (10m)</button>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700">
         <span>Questions per test:</span>
@@ -1861,6 +1991,332 @@ function renderRandomTablesPlay(answered = false) {
       `}
     </div>`;
   if (!answered) setTimeout(() => { const inp = $('#rtInput'); if (inp) inp.focus(); }, 100);
+}
+
+// ============================================================================
+//  SPEECH & DEBATE (10 min • OREO Method • Rotating Daily Prompts)
+// ============================================================================
+const SPEECH_PROMPTS = [
+  'Should kids have a 4-day school week? Give 1 clear claim and 2 reasons.',
+  'Which superpower is better: flying or invisibility? Defend your choice.',
+  'Should recess be 60 minutes every day? Persuade your principal!',
+  'Books vs. Movies: which one is better for your imagination?',
+  'Should every kid learn to cook one healthy meal? Explain why or why not.',
+  'Is it better to explore outer space or the deep ocean?'
+];
+
+let ACT_TIMER = null;
+let ACT_SEC = 600;
+
+function stopActTimer() {
+  if (ACT_TIMER) { clearInterval(ACT_TIMER); ACT_TIMER = null; }
+}
+
+function fmtMMSS(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function renderSpeechHub() {
+  stopActTimer();
+  const dayIdx = (Math.floor(Date.now() / 86400000) + (Number(S.activeDayOffset) || 0)) % SPEECH_PROMPTS.length;
+  const prompt = SPEECH_PROMPTS[dayIdx];
+  ACT_SEC = 600;
+  $('#app').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div>
+        <h1 class="text-2xl font-extrabold text-fuchsia-700">🎙️ Speech &amp; Debate (10 min)</h1>
+        <p class="text-xs font-bold text-slate-500">Use the <b>OREO</b> method: <b>O</b>pinion • <b>R</b>eason • <b>E</b>xample • <b>O</b>pinion</p>
+      </div>
+      <button class="btn alt" onclick="stopActTimer();renderHome()">← Home</button>
+    </div>
+    <div class="card mb-4" style="background:linear-gradient(135deg,#fdf4ff,#fae8ff);border-color:#f0abfc;">
+      <div class="text-xs font-extrabold text-fuchsia-700 uppercase tracking-wide mb-1">Today's Rotating Prompt</div>
+      <div class="text-xl font-black text-slate-900 mb-3">${esc(prompt)}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-bold text-slate-700">
+        <div class="p-2.5 rounded-xl bg-white/80">1️⃣ <b>O - Opinion:</b> State your clear side.</div>
+        <div class="p-2.5 rounded-xl bg-white/80">2️⃣ <b>R - Reason:</b> Give 2 strong reasons why.</div>
+        <div class="p-2.5 rounded-xl bg-white/80">3️⃣ <b>E - Example:</b> Share a real-life example.</div>
+        <div class="p-2.5 rounded-xl bg-white/80">4️⃣ <b>O - Opinion:</b> Repeat your main point strongly!</div>
+      </div>
+    </div>
+    <div class="card text-center">
+      <div id="actTimerDisp" class="text-5xl font-black text-fuchsia-700 my-3">10:00</div>
+      <div class="flex flex-wrap justify-center gap-2">
+        <button class="btn warn" onclick="startActTimer()">▶ Start 10-Min Timer</button>
+        <button class="btn alt" onclick="stopActTimer()">⏸ Pause</button>
+        <button class="btn ok" onclick="completeDailyActivity('speech','Speech & Debate')">✅ Mark Complete</button>
+      </div>
+    </div>`;
+}
+
+function renderActivityTimer(key, title, icon, mins, steps) {
+  stopActTimer();
+  ACT_SEC = mins * 60;
+  $('#app').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div>
+        <h1 class="text-2xl font-extrabold text-slate-900">${icon} ${esc(title)} (${mins} min)</h1>
+        <p class="text-xs font-bold text-slate-500">Part of your 1-hour daily smart-kid routine!</p>
+      </div>
+      <button class="btn alt" onclick="stopActTimer();renderHome()">← Home</button>
+    </div>
+    <div class="card mb-4">
+      <div class="text-sm font-extrabold text-slate-800 mb-2">Today's Checklist</div>
+      <div class="space-y-2">
+        ${steps.map(st => `<label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" class="w-4 h-4 accent-emerald-600" /> ${esc(st)}</label>`).join('')}
+      </div>
+    </div>
+    <div class="card text-center">
+      <div id="actTimerDisp" class="text-5xl font-black text-indigo-700 my-3">${fmtMMSS(ACT_SEC)}</div>
+      <div class="flex flex-wrap justify-center gap-2">
+        <button class="btn warn" onclick="startActTimer()">▶ Start ${mins}-Min Timer</button>
+        <button class="btn alt" onclick="stopActTimer()">⏸ Pause</button>
+        <button class="btn ok" onclick="completeDailyActivity('${key}','${esc(title)}')">✅ Mark Complete</button>
+      </div>
+    </div>`;
+}
+
+function startActTimer() {
+  stopActTimer();
+  ACT_TIMER = setInterval(() => {
+    if (ACT_SEC > 0) {
+      ACT_SEC--;
+      const el = $('#actTimerDisp');
+      if (el) el.textContent = fmtMMSS(ACT_SEC);
+    } else {
+      stopActTimer();
+      toast('🎉 Timer finished! Tap Mark Complete to earn credit.');
+      launchConfetti(60);
+    }
+  }, 1000);
+}
+
+function completeDailyActivity(key, label) {
+  stopActTimer();
+  const k = getActiveDay();
+  S.logs[k] = S.logs[k] || {};
+  S.logs[k][key] = { done: true };
+  S.xp = (S.xp || 0) + 10;
+  saveState();
+  const allDone = tryAwardDailyBonus(k);
+  toast(`✅ ${label} complete! +10 XP`);
+  if (allDone) launchConfetti(100);
+  renderHome();
+}
+
+// ============================================================================
+//  DAILY SCIENCE & PERIODIC TABLE ELEMENTS (with Symbols & Pictures)
+// ============================================================================
+const ELEMENTS_BANK = [
+  { num: 1, sym: 'H', name: 'Hydrogen', icon: '☀️', color: '#0ea5e9', fact: 'The lightest element and main fuel of the Sun & stars.' },
+  { num: 2, sym: 'He', name: 'Helium', icon: '🎈', color: '#ec4899', fact: 'Lighter than air, which makes party balloons float!' },
+  { num: 6, sym: 'C', name: 'Carbon', icon: '💎', color: '#334155', fact: 'Found in pencils (graphite), diamonds, and all living things.' },
+  { num: 7, sym: 'N', name: 'Nitrogen', icon: '🌬️', color: '#6366f1', fact: 'Makes up about 78% of the air we breathe.' },
+  { num: 8, sym: 'O', name: 'Oxygen', icon: '🫁', color: '#06b6d4', fact: 'Essential gas that humans and animals breathe to survive.' },
+  { num: 11, sym: 'Na', name: 'Sodium', icon: '🧂', color: '#f59e0b', fact: 'Combines with chlorine to make everyday table salt.' },
+  { num: 12, sym: 'Mg', name: 'Magnesium', icon: '✨', color: '#8b5cf6', fact: 'Burns with a bright white light and keeps bones strong.' },
+  { num: 13, sym: 'Al', name: 'Aluminum', icon: '🥫', color: '#64748b', fact: 'Lightweight metal used for airplanes and soda cans.' },
+  { num: 20, sym: 'Ca', name: 'Calcium', icon: '🥛', color: '#10b981', fact: 'Helps build strong teeth and bones.' },
+  { num: 26, sym: 'Fe', name: 'Iron', icon: '🧲', color: '#b45309', fact: 'Strong magnetic metal also found in our red blood cells.' },
+  { num: 29, sym: 'Cu', name: 'Copper', icon: '🔌', color: '#ea580c', fact: 'Great conductor of electricity used in wires and pennies.' },
+  { num: 79, sym: 'Au', name: 'Gold', icon: '🥇', color: '#eab308', fact: 'Shiny precious metal that never rusts.' }
+];
+
+let SCI = { items: [], idx: 0, score: 0, choices: [], feedback: '' };
+
+function renderScienceHub() {
+  const dayStart = (Math.floor(Date.now() / 86400000) + (Number(S.activeDayOffset) || 0)) % ELEMENTS_BANK.length;
+  const todays = Array.from({ length: 4 }, (_, i) => ELEMENTS_BANK[(dayStart + i) % ELEMENTS_BANK.length]);
+  $('#app').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div>
+        <h1 class="text-2xl font-extrabold text-cyan-700">🧪 Daily Science &amp; Elements</h1>
+        <p class="text-xs font-bold text-slate-500">Study today's 4 rotating elements, then take the quick quiz!</p>
+      </div>
+      <div class="flex gap-2">
+        <button class="btn warn" onclick="startScienceQuiz()">🎲 Take Elements Quiz</button>
+        <button class="btn alt" onclick="renderHome()">← Home</button>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      ${todays.map(el => `
+        <div class="card text-center" style="border-top:5px solid ${el.color};">
+          <div class="text-xs font-black text-slate-400">Atomic #${el.num}</div>
+          <div class="text-4xl font-black my-1" style="color:${el.color};">${esc(el.sym)}</div>
+          <div class="text-lg font-extrabold text-slate-900">${esc(el.name)}</div>
+          <div class="text-4xl my-2">${el.icon}</div>
+          <p class="text-xs font-semibold text-slate-600">${esc(el.fact)}</p>
+        </div>
+      `).join('')}
+    </div>`;
+}
+
+function startScienceQuiz() {
+  const items = shuffle(ELEMENTS_BANK).slice(0, 5);
+  SCI = { items, idx: 0, score: 0, choices: [], feedback: '' };
+  renderSciencePlay();
+}
+
+function renderSciencePlay(answered = false) {
+  const cur = SCI.items[SCI.idx];
+  if (!answered) {
+    const distractors = shuffle(ELEMENTS_BANK.filter(e => e.sym !== cur.sym)).slice(0, 3).map(e => `${e.name} (${e.sym})`);
+    SCI.choices = shuffle([`${cur.name} (${cur.sym})`, ...distractors]);
+  }
+  const pct = Math.round((SCI.idx / SCI.items.length) * 100);
+  $('#app').innerHTML = `
+    <div class="flex items-center justify-between mb-3">
+      <h1 class="text-xl font-extrabold text-cyan-700">🧪 Elements Quiz • Q${SCI.idx + 1}/${SCI.items.length}</h1>
+      <button class="btn alt" style="padding:7px 12px;font-size:12px;" onclick="renderScienceHub()">Exit</button>
+    </div>
+    <div class="bar mb-4"><i style="width:${pct}%"></i></div>
+    <div class="card text-center">
+      <div class="text-5xl mb-2">${cur.icon}</div>
+      <div class="text-xl font-extrabold text-slate-900 my-2">Which element matches: "${esc(cur.fact)}"?</div>
+      ${answered ? `
+        ${SCI.feedback}
+        <button class="btn ok w-full mt-4" onclick="nextScience()">${SCI.idx + 1 >= SCI.items.length ? 'Finish Science 🏆' : 'Next Element →'}</button>
+      ` : `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4">
+          ${SCI.choices.map((ch, i) => `<button class="btn alt" style="padding:14px;" onclick="answerScience(${i})">${esc(ch)}</button>`).join('')}
+        </div>
+      `}
+    </div>`;
+}
+
+function answerScience(choiceIdx) {
+  const cur = SCI.items[SCI.idx];
+  const rightLabel = `${cur.name} (${cur.sym})`;
+  const picked = SCI.choices[choiceIdx];
+  if (picked === rightLabel) {
+    SCI.score++;
+    S.xp = (S.xp || 0) + 5;
+    SCI.feedback = `<div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">✅ Correct! <b>${esc(rightLabel)}</b> (Atomic #${cur.num}) — ${esc(cur.fact)}</div>`;
+  } else {
+    SCI.feedback = `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 font-bold">Not quite! The answer is <b>${esc(rightLabel)}</b> (Atomic #${cur.num}) because ${esc(cur.fact)}</div>`;
+  }
+  saveState();
+  renderSciencePlay(true);
+}
+
+function nextScience() {
+  SCI.idx++;
+  if (SCI.idx >= SCI.items.length) {
+    const k = getActiveDay();
+    S.logs[k] = S.logs[k] || {};
+    S.logs[k].science = { right: SCI.score, total: SCI.items.length };
+    saveState();
+    const allDone = tryAwardDailyBonus(k);
+    const acc = Math.round((SCI.score / SCI.items.length) * 100);
+    if (acc >= 80) launchConfetti(80);
+    $('#app').innerHTML = `
+      <div class="card text-center py-8">
+        <div class="text-5xl mb-2">${acc >= 80 ? '🏆' : '🌟'}</div>
+        <h2 class="text-2xl font-extrabold text-cyan-700">Science &amp; Elements Complete!</h2>
+        <p class="text-lg font-extrabold text-slate-700 mt-2">Score: ${SCI.score} / ${SCI.items.length} (${acc}%)</p>
+        ${allDone ? `<div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold mt-4 max-w-md mx-auto">🎉 All mandatory tests complete! +5 Reward Points!</div>` : ''}
+        <button class="btn ok mt-6" onclick="renderHome()">Back to Home</button>
+      </div>`;
+    return;
+  }
+  renderSciencePlay();
+}
+
+// ============================================================================
+//  ART STUDIO (10 min • Progressive Reference Drawing + Side-by-Side Scratchpad)
+// ============================================================================
+const ART_LESSONS = [
+  {
+    level: 'Level 1 • Easy',
+    title: 'Happy Sun & Clouds',
+    tip: 'Start with a big circle in the center, then add triangular rays and fluffy oval clouds.',
+    svg: `<svg viewBox="0 0 220 220" class="w-full max-w-[240px] mx-auto bg-sky-50 rounded-2xl border-2 border-sky-200"><circle cx="110" cy="95" r="42" fill="#facc15" stroke="#eab308" stroke-width="4"/><g stroke="#f59e0b" stroke-width="6" stroke-linecap="round"><line x1="110" y1="22" x2="110" y2="42"/><line x1="110" y1="148" x2="110" y2="168"/><line x1="37" y1="95" x2="57" y2="95"/><line x1="163" y1="95" x2="183" y2="95"/><line x1="58" y1="43" x2="72" y2="57"/><line x1="148" y1="133" x2="162" y2="147"/><line x1="162" y1="43" x2="148" y2="57"/><line x1="72" y1="133" x2="58" y2="147"/></g><circle cx="96" cy="88" r="5" fill="#1e293b"/><circle cx="124" cy="88" r="5" fill="#1e293b"/><path d="M92 108 Q110 124 128 108" fill="none" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/><g fill="#fff" stroke="#cbd5e1" stroke-width="3"><circle cx="52" cy="175" r="18"/><circle cx="72" cy="170" r="22"/><circle cx="95" cy="176" r="17"/></g></svg>`
+  },
+  {
+    level: 'Level 2 • Easy+',
+    title: 'Cozy Cottage House',
+    tip: 'Draw a square for the walls, a triangle roof, a rectangle door, and a round window.',
+    svg: `<svg viewBox="0 0 220 220" class="w-full max-w-[240px] mx-auto bg-emerald-50 rounded-2xl border-2 border-emerald-200"><rect x="0" y="168" width="220" height="52" fill="#86efac"/><polygon points="110,42 36,108 184,108" fill="#f43f5e" stroke="#be123c" stroke-width="4"/><rect x="52" y="108" width="116" height="72" fill="#fef3c7" stroke="#d97706" stroke-width="4"/><rect x="94" y="132" width="32" height="48" fill="#92400e"/><rect x="64" y="122" width="22" height="22" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/><rect x="134" y="122" width="22" height="22" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/><circle cx="110" cy="84" r="10" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/></svg>`
+  },
+  {
+    level: 'Level 3 • Medium',
+    title: 'Sailboat on Waves',
+    tip: 'Curve the boat hull first, then draw two triangles for the sails and wavy water lines below.',
+    svg: `<svg viewBox="0 0 220 220" class="w-full max-w-[240px] mx-auto bg-sky-50 rounded-2xl border-2 border-sky-200"><rect x="0" y="152" width="220" height="68" fill="#38bdf8"/><path d="M0 165 Q28 150 55 165 T110 165 T165 165 T220 165" fill="none" stroke="#e0f2fe" stroke-width="4"/><line x1="108" y1="38" x2="108" y2="132" stroke="#78350f" stroke-width="6"/><polygon points="112,42 172,126 112,126" fill="#fff" stroke="#64748b" stroke-width="3"/><polygon points="104,58 58,126 104,126" fill="#fde047" stroke="#ca8a04" stroke-width="3"/><path d="M44 132 L176 132 L156 158 L64 158 Z" fill="#ef4444" stroke="#991b1b" stroke-width="4"/></svg>`
+  },
+  {
+    level: 'Level 4 • Medium+',
+    title: 'Cute Owl on a Branch',
+    tip: 'Sketch a large oval body, two overlapping circles for the eyes, a diamond beak, and wing arcs.',
+    svg: `<svg viewBox="0 0 220 220" class="w-full max-w-[240px] mx-auto bg-amber-50 rounded-2xl border-2 border-amber-200"><path d="M10 176 Q110 162 210 174" fill="none" stroke="#78350f" stroke-width="12" stroke-linecap="round"/><ellipse cx="110" cy="116" rx="48" ry="58" fill="#b45309" stroke="#78350f" stroke-width="4"/><ellipse cx="110" cy="128" rx="30" ry="36" fill="#fde68a"/><circle cx="92" cy="92" r="16" fill="#fff" stroke="#78350f" stroke-width="3"/><circle cx="128" cy="92" r="16" fill="#fff" stroke="#78350f" stroke-width="3"/><circle cx="92" cy="92" r="7" fill="#0f172a"/><circle cx="128" cy="92" r="7" fill="#0f172a"/><polygon points="110,104 102,118 118,118" fill="#f59e0b"/><path d="M62 110 Q46 135 66 152" fill="none" stroke="#78350f" stroke-width="6"/><path d="M158 110 Q174 135 154 152" fill="none" stroke="#78350f" stroke-width="6"/><polygon points="74,64 68,46 92,62" fill="#b45309" stroke="#78350f" stroke-width="3"/><polygon points="146,64 152,46 128,62" fill="#b45309" stroke="#78350f" stroke-width="3"/></svg>`
+  },
+  {
+    level: 'Level 5 • Hard',
+    title: 'Butterfly Symmetry',
+    tip: 'Fold your eyes down the center line! Draw matching curved wings and mirror every spot.',
+    svg: `<svg viewBox="0 0 220 220" class="w-full max-w-[240px] mx-auto bg-fuchsia-50 rounded-2xl border-2 border-fuchsia-200"><ellipse cx="70" cy="86" rx="42" ry="30" transform="rotate(-22 70 86)" fill="#ec4899" stroke="#9d174d" stroke-width="4"/><ellipse cx="150" cy="86" rx="42" ry="30" transform="rotate(22 150 86)" fill="#ec4899" stroke="#9d174d" stroke-width="4"/><ellipse cx="76" cy="138" rx="30" ry="26" transform="rotate(18 76 138)" fill="#a855f7" stroke="#6b21a8" stroke-width="4"/><ellipse cx="144" cy="138" rx="30" ry="26" transform="rotate(-18 144 138)" fill="#a855f7" stroke="#6b21a8" stroke-width="4"/><circle cx="64" cy="82" r="10" fill="#fde047"/><circle cx="156" cy="82" r="10" fill="#fde047"/><circle cx="76" cy="138" r="8" fill="#fbcfe8"/><circle cx="144" cy="138" r="8" fill="#fbcfe8"/><ellipse cx="110" cy="112" rx="9" ry="44" fill="#1e293b"/><path d="M106 70 Q92 44 80 48" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/><path d="M114 70 Q128 44 140 48" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/></svg>`
+  },
+  {
+    level: 'Level 6 • Challenge',
+    title: 'Mountain Sunset Landscape',
+    tip: 'Layer background first (sky, sun), then middle ground (overlapping peaks), then pine trees in front.',
+    svg: `<svg viewBox="0 0 220 220" class="w-full max-w-[240px] mx-auto bg-orange-100 rounded-2xl border-2 border-orange-300"><circle cx="110" cy="108" r="36" fill="#fb923c"/><polygon points="10,168 78,66 146,168" fill="#475569"/><polygon points="78,66 60,94 78,88 94,96" fill="#f8fafc"/><polygon points="84,168 152,82 214,168" fill="#334155"/><polygon points="152,82 138,100 152,96 165,102" fill="#f8fafc"/><rect x="0" y="168" width="220" height="52" fill="#065f46"/><polygon points="34,176 48,136 62,176" fill="#064e3b"/><polygon points="168,180 182,138 196,180" fill="#064e3b"/></svg>`
+  }
+];
+
+function renderArtHub() {
+  stopActTimer();
+  const daysDone = Object.keys(S.logs || {}).length + (Number(S.activeDayOffset) || 0);
+  const lesson = ART_LESSONS[daysDone % ART_LESSONS.length];
+  ACT_SEC = 600;
+  PAD.strokes = [];
+  PAD.erasing = false;
+  PAD.color = '#1e3a8a';
+
+  $('#app').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div>
+        <h1 class="text-2xl font-extrabold text-rose-700">🎨 Art Studio (10 min)</h1>
+        <p class="text-xs font-bold text-slate-500">${esc(lesson.level)} • Difficulty increases as days progress!</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="actTimerDisp" class="chip" style="font-size:14px;padding:6px 12px;color:#be123c;background:#fff1f2;">10:00</span>
+        <button class="btn warn" style="padding:8px 12px;font-size:12px;" onclick="startActTimer()">▶ Start</button>
+        <button class="btn alt" style="padding:8px 12px;font-size:12px;" onclick="stopActTimer()">⏸ Pause</button>
+        <button class="btn ok" style="padding:8px 12px;font-size:12px;" onclick="completeDailyActivity('art','Art Studio')">✅ Done</button>
+        <button class="btn alt" style="padding:8px 12px;font-size:12px;" onclick="stopActTimer();renderHome()">← Home</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="card lg:col-span-4 text-center">
+        <div class="text-xs font-black text-rose-600 uppercase tracking-wide mb-1">Look &amp; Draw Reference</div>
+        <div class="text-lg font-extrabold text-slate-900 mb-3">${esc(lesson.title)}</div>
+        ${lesson.svg}
+        <p class="text-xs font-semibold text-slate-600 mt-3 text-left bg-rose-50 p-3 rounded-xl border border-rose-100">💡 <b>Tip:</b> ${esc(lesson.tip)}</p>
+      </div>
+
+      <div class="card lg:col-span-8">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="text-xs font-extrabold text-slate-600">🖌️ Your Drawing Scratchpad</div>
+          <div class="flex flex-wrap gap-1">
+            <button class="chip" onclick="PAD.erasing=false;PAD.color='#1e3a8a';">Blue</button>
+            <button class="chip" onclick="PAD.erasing=false;PAD.color='#dc2626';">Red</button>
+            <button class="chip" onclick="PAD.erasing=false;PAD.color='#eab308';">Yellow</button>
+            <button class="chip" onclick="PAD.erasing=false;PAD.color='#16a34a';">Green</button>
+            <button class="chip" onclick="PAD.erasing=false;PAD.color='#7c3aed';">Purple</button>
+            <button class="chip" onclick="PAD.erasing=false;PAD.color='#0f172a';">Black</button>
+            <button class="chip" onclick="PAD.erasing=true;">Eraser</button>
+            <button class="chip" onclick="padUndo()">Undo</button>
+            <button class="chip" onclick="padClear()">Clear</button>
+          </div>
+        </div>
+        <canvas id="scratchCanvas"></canvas>
+      </div>
+    </div>`;
+  initScratchPad();
 }
 
 // ============================================================================
