@@ -171,7 +171,8 @@
             science: true,
             music: true,
             art: true,
-            abacus: true
+            abacus: true,
+            story: true
           },
           days: {}
         };
@@ -221,7 +222,8 @@
             science: null,
             music: null,
             art: null,
-            abacus: null
+            abacus: null,
+            story: null
           };
         }
         return state.days[dayKey];
@@ -270,6 +272,7 @@
         if (state.enabled.music) keys.push('music');
         if (state.enabled.art) keys.push('art');
         if (state.enabled.abacus) keys.push('abacus');
+        if (state.enabled.story) keys.push('story');
         return keys;
       }
 
@@ -422,6 +425,13 @@
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="renderActivityTimer('abacus','Abacus Math','🧮',15,['Zero the beads','Direct add/sub','Mental bead recall'])">
             <div class="flex justify-between font-extrabold text-lg"><span>🧮 Abacus Math</span><span>${ok ? '✅' : '⏳'}</span></div>
             <div class="text-xs text-slate-600 mt-1">15 min practice</div>
+          </button>`);
+        }
+        if (state.enabled.story) {
+          const ok = !!(d.story && d.story.done);
+          tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="renderStoryHub()">
+            <div class="flex justify-between font-extrabold text-lg"><span>📖 Story Writing</span><span>${ok ? '✅' : '⏳'}</span></div>
+            <div class="text-xs text-slate-600 mt-1">${ok ? `Completed (${d.story.words || 0} words)` : 'Daily creative topic'}</div>
           </button>`);
         }
 
@@ -993,6 +1003,88 @@
         c.getContext('2d').clearRect(0, 0, c.width, c.height);
       }
 
+      // --- DAILY STORY WRITING ---
+      const STORY_TOPICS = [
+        'You discover a secret door behind your bookshelf. Where does it lead?',
+        'A friendly dragon moves into your backyard. What happens next?',
+        'Write a story about a day when gravity stopped working at school.',
+        'You find a magic wristwatch that can pause time for 10 minutes.',
+        'A talking squirrel asks you for help finding a lost golden acorn.',
+        'You wake up as the captain of a spaceship exploring a candy planet.',
+        'Write about the best surprise birthday party for your favorite pet.'
+      ];
+
+      function renderStoryHub() {
+        stopActTimer();
+        const d = ensureDay(activeDay);
+        const rec = d.story || { done: false, text: '', words: 0 };
+        const dayIdx = Math.abs(activeDay.charCodeAt(activeDay.length - 1) + activeDay.charCodeAt(activeDay.length - 2)) % STORY_TOPICS.length;
+        const topic = STORY_TOPICS[dayIdx];
+        const wordCount = (rec.text || '').trim() ? rec.text.trim().split(/\s+/).length : 0;
+
+        document.getElementById('app').innerHTML = `
+          <div class="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <button class="chip" onclick="renderHome()">← Home</button>
+              <span class="chip ${rec.done ? 'on' : ''}">${rec.done ? '✅ Completed' : 'Daily Writing'}</span>
+            </div>
+            <div class="card space-y-4">
+              <div>
+                <h2 class="text-2xl font-black">📖 Daily Story Writing</h2>
+                <p class="text-sm text-indigo-700 font-bold mt-1">Topic: "${topic}"</p>
+              </div>
+              <textarea id="storyInput" rows="10" placeholder="Start writing your story here... Include a beginning, middle, and ending!"
+                class="w-full p-4 rounded-xl border-2 border-indigo-200 focus:outline-none focus:border-indigo-500 text-slate-800 leading-relaxed"
+                oninput="updateStoryWordCount()">${(rec.text || '').replace(/</g, '&lt;')}</textarea>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-slate-600">
+                <span id="storyWordCount">Words: ${wordCount}</span>
+                <span>Goal: 30+ words</span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button class="chip" onclick="saveStoryDraft()">💾 Save Draft</button>
+                <button class="btn-primary flex-1 py-3 rounded-xl font-extrabold" onclick="completeStory()">✅ Submit & Mark Complete</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function updateStoryWordCount() {
+        const inp = document.getElementById('storyInput');
+        const out = document.getElementById('storyWordCount');
+        if (!inp || !out) return;
+        const txt = inp.value.trim();
+        const words = txt ? txt.split(/\s+/).length : 0;
+        out.textContent = `Words: ${words}`;
+      }
+
+      function saveStoryDraft() {
+        const inp = document.getElementById('storyInput');
+        if (!inp) return;
+        const d = ensureDay(activeDay);
+        const text = inp.value;
+        const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+        d.story = Object.assign(d.story || { done: false }, { text, words });
+        saveState();
+        toast('💾 Story draft saved!');
+      }
+
+      function completeStory() {
+        const inp = document.getElementById('storyInput');
+        const text = inp ? inp.value.trim() : '';
+        const words = text ? text.split(/\s+/).length : 0;
+        if (words < 5) {
+          toast('Write at least a few sentences before submitting!');
+          return;
+        }
+        const d = ensureDay(activeDay);
+        d.story = { done: true, text: inp.value, words };
+        tryAwardDailyBonus();
+        saveState();
+        toast(`✅ Story saved (${words} words)!`);
+        renderHome();
+      }
+
       // --- REVIEW & PARENT PORTAL ---
       function renderReview() {
         const d = ensureDay(activeDay);
@@ -1037,7 +1129,10 @@
         const inp = document.getElementById('parentPinInput');
         const err = document.getElementById('parentPinError');
         const entered = inp ? inp.value.trim() : '';
-        if (entered !== String(state.parentPin)) {
+        const storedPin = (state.parentPin === undefined || state.parentPin === null || String(state.parentPin).trim() === '')
+          ? '1234'
+          : String(state.parentPin).trim();
+        if (entered !== storedPin) {
           if (err) err.classList.remove('hidden');
           toast('Incorrect PIN');
           return;
@@ -1172,13 +1267,13 @@
         const allOff = {};
         Object.keys(state.enabled).forEach((k) => { allOff[k] = false; });
         if (name === 'normal') {
-          Object.assign(allOff, { math: true, tables: true, brain: true, spelling: true, spanish: true, cogat: true, staar: true, science: true, speech: true, yoga: true, taekwondo: true, music: true, art: true, abacus: true });
+          Object.assign(allOff, { math: true, tables: true, brain: true, spelling: true, spanish: true, cogat: true, staar: true, science: true, speech: true, yoga: true, taekwondo: true, music: true, art: true, abacus: true, story: true });
         } else if (name === 'busy') {
           Object.assign(allOff, { math: true, tables: true, spelling: true });
         } else if (name === 'academic') {
-          Object.assign(allOff, { math: true, tables: true, brain: true, spelling: true, cogat: true, staar: true, science: true, abacus: true });
+          Object.assign(allOff, { math: true, tables: true, brain: true, spelling: true, cogat: true, staar: true, science: true, abacus: true, story: true });
         } else if (name === 'weekend') {
-          Object.assign(allOff, { spanish: true, science: true, art: true, music: true, yoga: true, taekwondo: true, speech: true });
+          Object.assign(allOff, { spanish: true, science: true, art: true, music: true, yoga: true, taekwondo: true, speech: true, story: true });
         }
         state.enabled = allOff;
         saveState();
@@ -1304,6 +1399,10 @@
         renderArtHub,
         setPadColor,
         clearCanvas,
+        renderStoryHub,
+        updateStoryWordCount,
+        saveStoryDraft,
+        completeStory,
         renderReview,
         openParentPortal,
         submitParentPin,
