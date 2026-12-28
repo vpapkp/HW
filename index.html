@@ -172,8 +172,10 @@
             music: true,
             art: true,
             abacus: true,
-            story: true
+            story: true,
+            dance: true
           },
+          dayOverrides: {},
           days: {}
         };
       }
@@ -188,6 +190,7 @@
             const parsed = JSON.parse(raw);
             state = Object.assign(defaultState(), parsed, {
               enabled: Object.assign(defaultState().enabled, (parsed && parsed.enabled) || {}),
+              dayOverrides: (parsed && parsed.dayOverrides) || {},
               days: (parsed && parsed.days) || {}
             });
           }
@@ -223,10 +226,25 @@
             music: null,
             art: null,
             abacus: null,
-            story: null
+            story: null,
+            dance: null
           };
         }
         return state.days[dayKey];
+      }
+
+      function getWeekdayName(dayKey) {
+        const parts = dayKey.split('-').map(Number);
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()];
+      }
+
+      function isModuleEnabledForDay(key, dayKey) {
+        const wd = getWeekdayName(dayKey || activeDay);
+        if (state.dayOverrides && state.dayOverrides[wd] && typeof state.dayOverrides[wd][key] === 'boolean') {
+          return state.dayOverrides[wd][key];
+        }
+        return !!state.enabled[key];
       }
 
       function toast(msg) {
@@ -256,23 +274,24 @@
 
       function getEnabledMandatoryKeys() {
         const keys = [];
-        if (state.enabled.math) keys.push('math');
-        if (state.enabled.brain) keys.push('brain');
-        if (state.enabled.tables) keys.push('tables');
-        if (state.enabled.spelling) keys.push('spelling');
+        if (isModuleEnabledForDay('math')) keys.push('math');
+        if (isModuleEnabledForDay('brain')) keys.push('brain');
+        if (isModuleEnabledForDay('tables')) keys.push('tables');
+        if (isModuleEnabledForDay('spelling')) keys.push('spelling');
         ['spanish', 'japanese', 'hindi', 'mandarin'].forEach((l) => {
-          if (state.enabled[l]) keys.push('lang_' + l);
+          if (isModuleEnabledForDay(l)) keys.push('lang_' + l);
         });
-        if (state.enabled.cogat) keys.push('cogat');
-        if (state.enabled.staar) keys.push('staar');
-        if (state.enabled.speech) keys.push('speech');
-        if (state.enabled.yoga) keys.push('yoga');
-        if (state.enabled.taekwondo) keys.push('taekwondo');
-        if (state.enabled.science) keys.push('science');
-        if (state.enabled.music) keys.push('music');
-        if (state.enabled.art) keys.push('art');
-        if (state.enabled.abacus) keys.push('abacus');
-        if (state.enabled.story) keys.push('story');
+        if (isModuleEnabledForDay('cogat')) keys.push('cogat');
+        if (isModuleEnabledForDay('staar')) keys.push('staar');
+        if (isModuleEnabledForDay('speech')) keys.push('speech');
+        if (isModuleEnabledForDay('yoga')) keys.push('yoga');
+        if (isModuleEnabledForDay('taekwondo')) keys.push('taekwondo');
+        if (isModuleEnabledForDay('science')) keys.push('science');
+        if (isModuleEnabledForDay('music')) keys.push('music');
+        if (isModuleEnabledForDay('art')) keys.push('art');
+        if (isModuleEnabledForDay('abacus')) keys.push('abacus');
+        if (isModuleEnabledForDay('story')) keys.push('story');
+        if (isModuleEnabledForDay('dance')) keys.push('dance');
         return keys;
       }
 
@@ -313,41 +332,40 @@
 
       // --- HOME ---
       function renderHome() {
+        stopActTimer();
         const d = ensureDay(activeDay);
         const keys = getEnabledMandatoryKeys();
         const doneCount = keys.filter((k) => isKeyDone(d, k)).length;
-        const allDone = tryAwardDailyBonus();
-        const pct = Math.min(100, state.rewardPoints || 0);
-
-        const weekHtml = getWeekDays()
-          .map((w) => `<button class="chip ${w.key === activeDay ? 'on' : ''}" onclick="setActiveDay('${w.key}')">${w.label} (${w.key.slice(5)})</button>`)
-          .join('');
-
+        const allDone = keys.length > 0 && doneCount === keys.length;
+        const pct = Math.max(0, Math.min(100, state.rewardPoints || 0));
         const mathDoneCount = MATH_SECTIONS.filter((s) => d.mathSections && d.mathSections[s.id] && d.mathSections[s.id].done).length;
+        const weekHtml = getWeekDays()
+          .map((w) => `<button class="chip ${activeDay === w.key ? 'on' : ''}" onclick="setActiveDay('${w.key}')">${w.label}</button>`)
+          .join('');
         const tiles = [];
 
-        if (state.enabled.math) {
+        if (isModuleEnabledForDay('math')) {
           const ok = isMathComplete(d);
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="renderMathHub()">
             <div class="flex justify-between font-extrabold text-lg"><span>🧮 Math Quest</span><span>${ok ? '✅' : '⏳'}</span></div>
             <div class="text-xs text-slate-600 mt-1">${mathDoneCount}/${MATH_SECTIONS.length} sections completed</div>
           </button>`);
         }
-        if (state.enabled.tables) {
+        if (isModuleEnabledForDay('tables')) {
           const ok = !!(d.tablesTest && d.tablesTest.done);
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="renderTablesHub()">
             <div class="flex justify-between font-extrabold text-lg"><span>✖️ Tables (1–20)</span><span>${ok ? '✅' : '⏳'}</span></div>
             <div class="text-xs text-slate-600 mt-1">${ok ? `Test: ${d.tablesTest.score}/${d.tablesTest.total}` : '20-question random test required'}</div>
           </button>`);
         }
-        if (state.enabled.brain) {
+        if (isModuleEnabledForDay('brain')) {
           const ok = !!(d.brain && d.brain.done);
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="startQuizModule('brain','Brain Teasers','🧩',5)">
             <div class="flex justify-between font-extrabold text-lg"><span>🧩 Brain Teasers</span><span>${ok ? '✅' : '⏳'}</span></div>
             <div class="text-xs text-slate-600 mt-1">${ok ? `Score: ${d.brain.score}/${d.brain.total}` : '5 logic puzzles'}</div>
           </button>`);
         }
-        if (state.enabled.spelling) {
+        if (isModuleEnabledForDay('spelling')) {
           const ok = !!(d.spelling && d.spelling.done);
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="startQuizModule('spelling','UIL Spelling','🔤',10)">
             <div class="flex justify-between font-extrabold text-lg"><span>🔤 UIL Spelling</span><span>${ok ? '✅' : '⏳'}</span></div>
@@ -355,7 +373,7 @@
           </button>`);
         }
         ['spanish', 'japanese', 'hindi', 'mandarin'].forEach((code) => {
-          if (!state.enabled[code]) return;
+          if (!isModuleEnabledForDay(code)) return;
           const rec = d.langs && d.langs[code];
           const ok = !!(rec && rec.done);
           const label = code[0].toUpperCase() + code.slice(1);
@@ -364,66 +382,80 @@
             <div class="text-xs text-slate-600 mt-1">${ok ? `Test: ${rec.score}/${rec.total}` : '10 words + random test'}</div>
           </button>`);
         });
-        if (state.enabled.cogat) {
+        if (isModuleEnabledForDay('cogat')) {
           const ok = !!(d.cogat && d.cogat.done);
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="startQuizModule('cogat','CogAT Prep','🧠',${state.questionCount})">
             <div class="flex justify-between font-extrabold text-lg"><span>🧠 CogAT Prep</span><span>${ok ? '✅' : '⏳'}</span></div>
             <div class="text-xs text-slate-600 mt-1">${ok ? `Score: ${d.cogat.score}/${d.cogat.total}` : `${state.questionCount} reasoning questions`}</div>
           </button>`);
         }
-        if (state.enabled.staar) {
+        if (isModuleEnabledForDay('staar')) {
           const ok = !!(d.staar && d.staar.done);
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="startQuizModule('staar','STAAR Prep','📝',${state.questionCount})">
             <div class="flex justify-between font-extrabold text-lg"><span>📝 STAAR Prep</span><span>${ok ? '✅' : '⏳'}</span></div>
             <div class="text-xs text-slate-600 mt-1">${ok ? `Score: ${d.staar.score}/${d.staar.total}` : `${state.questionCount} TEKS questions`}</div>
           </button>`);
         }
-        if (state.enabled.science) {
+        if (isModuleEnabledForDay('science')) {
           const ok = !!(d.science && d.science.done);
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="renderScienceHub()">
             <div class="flex justify-between font-extrabold text-lg"><span>🧪 Science & Elements</span><span>${ok ? '✅' : '⏳'}</span></div>
             <div class="text-xs text-slate-600 mt-1">${ok ? `Score: ${d.science.score}/${d.science.total}` : 'Elements + quiz'}</div>
           </button>`);
         }
-        if (state.enabled.speech) {
+        if (isModuleEnabledForDay('speech')) {
           const ok = !!(d.speech && d.speech.done);
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="renderActivityTimer('speech','Speech & Debate','🎙️',10,['Pick OREO claim','Give 2 reasons','Speak aloud clearly'])">
             <div class="flex justify-between font-extrabold text-lg"><span>🎙️ Speech & Debate</span><span>${ok ? '✅' : '⏳'}</span></div>
             <div class="text-xs text-slate-600 mt-1">10 min practice</div>
           </button>`);
         }
-        if (state.enabled.yoga) {
+        if (isModuleEnabledForDay('yoga')) {
           const ok = !!(d.yoga && d.yoga.done);
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="renderActivityTimer('yoga','Yoga','🧘',10,['Mountain pose','Tree balance','Deep breathing'])">
             <div class="flex justify-between font-extrabold text-lg"><span>🧘 Yoga</span><span>${ok ? '✅' : '⏳'}</span></div>
             <div class="text-xs text-slate-600 mt-1">10 min flow</div>
           </button>`);
         }
-        if (state.enabled.taekwondo) {
+        if (isModuleEnabledForDay('taekwondo')) {
           const ok = !!(d.taekwondo && d.taekwondo.done);
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="renderActivityTimer('taekwondo','Taekwondo','🥋',10,['Ready stance','Front kicks','Blocks & punches'])">
             <div class="flex justify-between font-extrabold text-lg"><span>🥋 Taekwondo</span><span>${ok ? '✅' : '⏳'}</span></div>
             <div class="text-xs text-slate-600 mt-1">10 min drills</div>
           </button>`);
         }
-        if (state.enabled.music) {
+        if (isModuleEnabledForDay('music')) {
           const ok = !!(d.music && d.music.done);
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="renderActivityTimer('music','Music & Shloka Practice','🎵',10,['Warm-up scales','Recite shloka','Rhythm run-through'])">
             <div class="flex justify-between font-extrabold text-lg"><span>🎵 Music & Shloka</span><span>${ok ? '✅' : '⏳'}</span></div>
             <div class="text-xs text-slate-600 mt-1">10 min practice</div>
           </button>`);
         }
-        if (state.enabled.art) {
+        if (isModuleEnabledForDay('art')) {
           const ok = !!(d.art && d.art.done);
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="renderArtHub()">
             <div class="flex justify-between font-extrabold text-lg"><span>🎨 Art Studio</span><span>${ok ? '✅' : '⏳'}</span></div>
             <div class="text-xs text-slate-600 mt-1">Daily reference drawing</div>
           </button>`);
         }
-        if (state.enabled.abacus) {
+        if (isModuleEnabledForDay('abacus')) {
           const ok = !!(d.abacus && d.abacus.done);
           tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="renderActivityTimer('abacus','Abacus Math','🧮',15,['Zero the beads','Direct add/sub','Mental bead recall'])">
             <div class="flex justify-between font-extrabold text-lg"><span>🧮 Abacus Math</span><span>${ok ? '✅' : '⏳'}</span></div>
+            <div class="text-xs text-slate-600 mt-1">15 min practice</div>
+          </button>`);
+        }
+        if (isModuleEnabledForDay('story')) {
+          const ok = !!(d.story && d.story.done);
+          tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="renderStoryHub()">
+            <div class="flex justify-between font-extrabold text-lg"><span>📖 Story Writing</span><span>${ok ? '✅' : '⏳'}</span></div>
+            <div class="text-xs text-slate-600 mt-1">${ok ? `Completed (${d.story.words || 0} words)` : 'Daily creative topic'}</div>
+          </button>`);
+        }
+        if (isModuleEnabledForDay('dance')) {
+          const ok = !!(d.dance && d.dance.done);
+          tiles.push(`<button class="tile ${ok ? 'done' : ''}" onclick="renderActivityTimer('dance','Dance Practice','💃',15,['Warm-up stretch','Footwork & rhythm','Full dance routine'])">
+            <div class="flex justify-between font-extrabold text-lg"><span>💃 Dance Practice</span><span>${ok ? '✅' : '⏳'}</span></div>
             <div class="text-xs text-slate-600 mt-1">15 min practice</div>
           </button>`);
         }
@@ -570,25 +602,30 @@
             d.mathSections[mathSession.secId] = { done: true, score: mathSession.right, total: mathSession.qs.length };
             tryAwardDailyBonus();
             saveState();
-            toast(`✅ ${mathSession.right}/${mathSession.qs.length} complete!`);
+            toast(`✅ Section done: ${mathSession.right}/${mathSession.qs.length}!`);
             renderMathHub();
-          } else {
-            renderMathPlay();
+            return;
           }
+          renderMathPlay();
           return;
         }
         inp.value += k;
       }
 
-      // --- TABLES (1-20 + 20-QUESTION RANDOM TEST) ---
+      // --- MULTIPLICATION TABLES (1-20) ---
       function renderTablesHub() {
         const d = ensureDay(activeDay);
-        const tablesHtml = Array.from({ length: 20 }, (_, i) => i + 1)
-          .map((t) => {
-            const rows = Array.from({ length: 10 }, (_, m) => `<div class="text-xs text-slate-700">${t} × ${m + 1} = <b>${t * (m + 1)}</b></div>`).join('');
-            return `<div class="card"><div class="font-black text-indigo-700 mb-1">${t}× Table</div>${rows}</div>`;
-          })
-          .join('');
+        const tablesHtml = Array.from({ length: 20 }, (_, i) => {
+          const n = i + 1;
+          const rows = Array.from({ length: 10 }, (_, j) => {
+            const m = j + 1;
+            return `<div class="flex justify-between text-xs text-slate-700"><span>${n} × ${m}</span><span class="font-bold">${n * m}</span></div>`;
+          }).join('');
+          return `<div class="p-3 rounded-xl bg-white border border-slate-200 shadow-sm space-y-1">
+            <div class="font-black text-indigo-700 text-sm border-b pb-1 mb-1">${n}× Table</div>
+            ${rows}
+          </div>`;
+        }).join('');
 
         document.getElementById('app').innerHTML = `
           <div class="max-w-6xl mx-auto p-4 sm:p-6 space-y-4">
@@ -603,6 +640,13 @@
             <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">${tablesHtml}</div>
           </div>
         `;
+      }
+
+      let parentEditDay = 'ALL';
+
+      function setParentEditDay(day) {
+        parentEditDay = day;
+        renderParentPortal();
       }
 
       let rtSession = null;
@@ -788,27 +832,51 @@
       // --- SCIENCE & ELEMENTS ---
       function renderScienceHub() {
         const d = ensureDay(activeDay);
-        const elements = [
+        const allElements = [
           { sym: 'H', name: 'Hydrogen', num: 1, icon: '💧', color: 'from-sky-50 to-blue-100 border-sky-200', fact: 'Lightest element; helps make water (H₂O)!' },
           { sym: 'He', name: 'Helium', num: 2, icon: '🎈', color: 'from-amber-50 to-yellow-100 border-amber-200', fact: 'Makes party balloons float in the air.' },
-          { sym: 'O', name: 'Oxygen', num: 8, icon: '🌬️', color: 'from-cyan-50 to-teal-100 border-cyan-200', fact: 'We breathe it every single second!' },
+          { sym: 'Li', name: 'Lithium', num: 3, icon: '🔋', color: 'from-indigo-50 to-violet-100 border-indigo-200', fact: 'Powers rechargeable batteries in tablets and phones.' },
+          { sym: 'Be', name: 'Beryllium', num: 4, icon: '💚', color: 'from-emerald-50 to-teal-100 border-emerald-200', fact: 'Found in bright green emerald gemstones.' },
+          { sym: 'B', name: 'Boron', num: 5, icon: '🧪', color: 'from-slate-50 to-zinc-200 border-slate-300', fact: 'Used to make strong heat-resistant glass.' },
           { sym: 'C', name: 'Carbon', num: 6, icon: '💎', color: 'from-slate-50 to-slate-200 border-slate-300', fact: 'Found in pencils, plants, and diamonds.' },
+          { sym: 'N', name: 'Nitrogen', num: 7, icon: '🌫️', color: 'from-sky-50 to-cyan-100 border-sky-200', fact: 'Makes up most of the air we breathe!' },
+          { sym: 'O', name: 'Oxygen', num: 8, icon: '🌬️', color: 'from-cyan-50 to-teal-100 border-cyan-200', fact: 'We breathe it every single second!' },
+          { sym: 'F', name: 'Fluorine', num: 9, icon: '🦷', color: 'from-lime-50 to-green-100 border-lime-200', fact: 'Helps keep teeth strong inside toothpaste.' },
+          { sym: 'Ne', name: 'Neon', num: 10, icon: '✨', color: 'from-pink-50 to-rose-100 border-pink-200', fact: 'Glows bright orange-red in colorful signs.' },
           { sym: 'Na', name: 'Sodium', num: 11, icon: '🧂', color: 'from-orange-50 to-amber-100 border-orange-200', fact: 'Teams up with Chlorine to make table salt.' },
-          { sym: 'Au', name: 'Gold', num: 79, icon: '🥇', color: 'from-yellow-50 to-amber-200 border-yellow-300', fact: 'Shiny precious metal that never rusts.' },
+          { sym: 'Mg', name: 'Magnesium', num: 12, icon: '🎆', color: 'from-yellow-50 to-orange-100 border-yellow-200', fact: 'Burns bright white in fireworks and sparklers.' },
+          { sym: 'Al', name: 'Aluminum', num: 13, icon: '🥫', color: 'from-slate-50 to-slate-200 border-slate-300', fact: 'Light, shiny metal used in cans and airplanes.' },
+          { sym: 'Si', name: 'Silicon', num: 14, icon: '💻', color: 'from-blue-50 to-indigo-100 border-blue-200', fact: 'Found in sand and used to make computer chips.' },
+          { sym: 'P', name: 'Phosphorus', num: 15, icon: '🔥', color: 'from-red-50 to-orange-100 border-red-200', fact: 'Used on matchsticks and helps plants grow.' },
+          { sym: 'S', name: 'Sulfur', num: 16, icon: '🌋', color: 'from-yellow-50 to-amber-100 border-yellow-300', fact: 'Bright yellow mineral found near volcanoes.' },
+          { sym: 'Cl', name: 'Chlorine', num: 17, icon: '🏊', color: 'from-lime-50 to-emerald-100 border-lime-200', fact: 'Helps keep swimming pool water clean.' },
+          { sym: 'Ar', name: 'Argon', num: 18, icon: '💡', color: 'from-violet-50 to-purple-100 border-violet-200', fact: 'Fills light bulbs to protect the glowing wire.' },
+          { sym: 'K', name: 'Potassium', num: 19, icon: '🍌', color: 'from-amber-50 to-yellow-100 border-amber-200', fact: 'Found in bananas and helps your muscles work!' },
+          { sym: 'Ca', name: 'Calcium', num: 20, icon: '🥛', color: 'from-emerald-50 to-green-100 border-emerald-200', fact: 'Keeps your bones and teeth super strong!' },
           { sym: 'Fe', name: 'Iron', num: 26, icon: '🧲', color: 'from-rose-50 to-red-100 border-rose-200', fact: 'Makes magnets stick and strengthens our blood.' },
-          { sym: 'Ca', name: 'Calcium', num: 20, icon: '🥛', color: 'from-emerald-50 to-green-100 border-emerald-200', fact: 'Keeps your bones and teeth super strong!' }
+          { sym: 'Cu', name: 'Copper', num: 29, icon: '🪙', color: 'from-orange-50 to-amber-200 border-orange-300', fact: 'Reddish metal used in wires and pennies.' },
+          { sym: 'Zn', name: 'Zinc', num: 30, icon: '🛡️', color: 'from-slate-50 to-blue-100 border-slate-300', fact: 'Protects metal from rusting and helps immune health.' },
+          { sym: 'Ag', name: 'Silver', num: 47, icon: '🥈', color: 'from-slate-50 to-zinc-200 border-zinc-300', fact: 'Very shiny metal used in jewelry and mirrors.' },
+          { sym: 'Au', name: 'Gold', num: 79, icon: '🥇', color: 'from-yellow-50 to-amber-200 border-yellow-300', fact: 'Shiny precious metal that never rusts.' }
         ];
+
+        const daySeed = Math.abs(activeDay.charCodeAt(activeDay.length - 1) + activeDay.charCodeAt(activeDay.length - 2));
+        const dailyElements = [];
+        for (let i = 0; i < 8; i++) {
+          dailyElements.push(allElements[(daySeed + i) % allElements.length]);
+        }
+
         document.getElementById('app').innerHTML = `
-          <div class="max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
+          <div class="max-w-6xl mx-auto p-4 sm:p-6 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <button class="chip" onclick="renderHome()">← Home</button>
               <button class="btn-primary px-4 py-2 rounded-xl font-extrabold" onclick="startQuizModule('science','Science & Elements','🧪',5)">🎲 Start 5-Q Science Test</button>
             </div>
             <div class="card">
-              <h2 class="text-2xl font-black mb-1">🧪 Daily Science & Elements Lab</h2>
-              <p class="text-sm text-slate-600 mb-4">${d.science && d.science.done ? `✅ Completed: ${d.science.score}/${d.science.total}` : 'Study the elements below with their symbols and pictures, then take the 5-question quiz.'}</p>
+              <h2 class="text-2xl font-black mb-1">🧪 Today's 8 Daily Elements</h2>
+              <p class="text-sm text-slate-600 mb-4">${d.science && d.science.done ? `✅ Completed: ${d.science.score}/${d.science.total}` : 'Study these 8 rotating daily elements, then take the 5-question quiz.'}</p>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                ${elements.map((e) => `<div class="p-4 rounded-2xl bg-gradient-to-br ${e.color} border-2 text-center shadow-sm">
+                ${dailyElements.map((e) => `<div class="p-4 rounded-2xl bg-gradient-to-br ${e.color} border-2 text-center shadow-sm">
                   <div class="flex justify-between items-center text-xs font-extrabold text-slate-600">
                     <span>#${e.num}</span>
                     <span class="text-2xl">${e.icon}</span>
@@ -816,6 +884,21 @@
                   <div class="text-4xl font-black text-slate-900 my-1">${e.sym}</div>
                   <div class="font-extrabold text-slate-800">${e.name}</div>
                   <div class="text-xs text-slate-600 mt-1.5 leading-snug">${e.fact}</div>
+                </div>`).join('')}
+              </div>
+            </div>
+
+            <div class="card">
+              <h3 class="text-xl font-black mb-1">📊 Full Elements Chart</h3>
+              <p class="text-xs text-slate-500 mb-3">Quick-reference chart of essential elements (#1–#20 plus key metals).</p>
+              <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
+                ${allElements.map((e) => `<div class="p-2.5 rounded-xl bg-gradient-to-br ${e.color} border text-center">
+                  <div class="flex justify-between items-center text-[10px] font-bold text-slate-600">
+                    <span>#${e.num}</span>
+                    <span>${e.icon}</span>
+                  </div>
+                  <div class="text-xl font-black text-slate-900">${e.sym}</div>
+                  <div class="text-[11px] font-bold text-slate-700 truncate">${e.name}</div>
                 </div>`).join('')}
               </div>
             </div>
@@ -887,7 +970,7 @@
           {
             title: 'Happy Sun & Clouds',
             tip: 'Start with a big yellow circle, add rays, then draw two fluffy clouds.',
-            svg: `<svg viewBox="0 0 260 200" class="w-full h-56 bg-sky-100 rounded-xl border border-sky-200">
+            svg: `<svg viewBox="0 0 260 200" class="w-full h-40 bg-sky-100 rounded-xl border border-sky-200">
               <circle cx="130" cy="85" r="40" fill="#facc15" stroke="#ca8a04" stroke-width="4"/>
               <line x1="130" y1="20" x2="130" y2="38" stroke="#ca8a04" stroke-width="5" stroke-linecap="round"/>
               <line x1="130" y1="132" x2="130" y2="150" stroke="#ca8a04" stroke-width="5" stroke-linecap="round"/>
@@ -903,7 +986,7 @@
           {
             title: 'Cozy House & Tree',
             tip: 'Draw the square house, add a triangle roof, door, window, and a leafy tree.',
-            svg: `<svg viewBox="0 0 260 200" class="w-full h-56 bg-emerald-50 rounded-xl border border-emerald-200">
+            svg: `<svg viewBox="0 0 260 200" class="w-full h-40 bg-emerald-50 rounded-xl border border-emerald-200">
               <rect x="0" y="150" width="260" height="50" fill="#86efac"/>
               <rect x="55" y="90" width="90" height="65" fill="#fef08a" stroke="#ca8a04" stroke-width="3"/>
               <polygon points="45,90 100,45 155,90" fill="#ef4444" stroke="#991b1b" stroke-width="3"/>
@@ -916,7 +999,7 @@
           {
             title: 'Mountain Sunset',
             tip: 'Layer two triangle mountains in front of a warm orange sunset sky.',
-            svg: `<svg viewBox="0 0 260 200" class="w-full h-56 bg-gradient-to-b from-orange-200 via-pink-200 to-indigo-200 rounded-xl border border-orange-200">
+            svg: `<svg viewBox="0 0 260 200" class="w-full h-40 bg-gradient-to-b from-orange-200 via-pink-200 to-indigo-200 rounded-xl border border-orange-200">
               <circle cx="130" cy="115" r="36" fill="#fb923c"/>
               <polygon points="20,175 100,75 180,175" fill="#475569"/>
               <polygon points="100,75 82,98 118,98" fill="#f8fafc"/>
@@ -927,30 +1010,38 @@
           }
         ];
         const art = artPrompts[dayIdx];
-        const colors = ['#0f172a', '#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#8b5cf6', '#ffffff'];
+        const colors = [
+          '#0f172a', '#64748b', '#ef4444', '#f97316',
+          '#f59e0b', '#facc15', '#22c55e', '#10b981',
+          '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899',
+          '#92400e', '#ffffff'
+        ];
 
         document.getElementById('app').innerHTML = `
-          <div class="max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
-            <div class="flex items-center justify-between">
+          <div class="max-w-7xl mx-auto p-3 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <button class="chip" onclick="renderHome()">← Home</button>
-              <span class="chip ${isDone ? 'on' : ''}">${isDone ? '✅ Completed' : '10 min Drawing'}</span>
-            </div>
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div class="lg:col-span-5 card space-y-3">
-                <h2 class="text-xl font-black">🎨 Reference: ${art.title}</h2>
-                ${art.svg}
-                <p class="text-sm text-slate-600">${art.tip}</p>
-                <button class="btn-primary w-full py-3 rounded-xl font-extrabold" onclick="completeDailyActivity('art','Art Studio')">✅ Mark Art Complete</button>
+              <div class="flex items-center gap-2">
+                <span class="chip ${isDone ? 'on' : ''}">${isDone ? '✅ Completed' : '10 min Drawing'}</span>
+                <button class="btn-primary px-4 py-2 rounded-xl font-extrabold text-sm" onclick="completeDailyActivity('art','Art Studio')">✅ Mark Art Complete</button>
               </div>
-              <div class="lg:col-span-7 card space-y-3">
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div class="lg:col-span-3 card space-y-2.5">
+                <h2 class="text-lg font-black">🎨 ${art.title}</h2>
+                ${art.svg}
+                <p class="text-xs text-slate-600">${art.tip}</p>
+              </div>
+              <div class="lg:col-span-9 card space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="font-extrabold">🖌️ Your Drawing Canvas</span>
-                  <div class="flex items-center gap-1.5">
-                    ${colors.map((c) => `<button title="Color" class="w-7 h-7 rounded-full border-2 border-slate-300" style="background:${c}" onclick="setPadColor('artPad','${c}')"></button>`).join('')}
-                    <button class="chip" onclick="clearCanvas('artPad')">Clear</button>
+                  <span class="font-extrabold">🖌️ Maximized Drawing Canvas</span>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    ${colors.map((c) => `<button title="${c === '#ffffff' ? 'Eraser' : c}" class="w-7 h-7 rounded-full border-2 border-slate-300 hover:scale-110 transition ${c === '#ffffff' ? 'ring-1 ring-slate-400' : ''}" style="background:${c}" onclick="setPadColor('artPad','${c}')"></button>`).join('')}
+                    <button class="chip text-xs py-1 px-2.5" onclick="setPadColor('artPad','#ffffff')">🧽 Eraser</button>
+                    <button class="chip text-xs py-1 px-2.5" onclick="clearCanvas('artPad')">Clear</button>
                   </div>
                 </div>
-                <canvas id="artPad" height="360" class="w-full rounded-xl border-2 border-slate-200 bg-white touch-none"></canvas>
+                <canvas id="artPad" height="580" class="w-full rounded-xl border-2 border-slate-200 bg-white touch-none cursor-crosshair"></canvas>
               </div>
             </div>
           </div>
@@ -1144,8 +1235,18 @@
         const d = ensureDay(activeDay);
         const keys = getEnabledMandatoryKeys();
         const doneCount = keys.filter((k) => isKeyDone(d, k)).length;
+        const weekChips = ['ALL', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+          .map((wd) => `<button class="chip ${parentEditDay === wd ? 'on' : ''}" onclick="setParentEditDay('${wd}')">${wd === 'ALL' ? 'Default (All Days)' : wd}</button>`)
+          .join('');
         const toggles = Object.keys(state.enabled)
-          .map((k) => `<label class="flex items-center gap-2 p-2.5 rounded-xl border bg-slate-50 cursor-pointer hover:bg-indigo-50 transition"><input type="checkbox" ${state.enabled[k] ? 'checked' : ''} onchange="toggleModule('${k}', this.checked)" /><span class="font-bold capitalize text-sm">${k}</span></label>`)
+          .map((k) => {
+            const isChecked = parentEditDay === 'ALL'
+              ? !!state.enabled[k]
+              : (state.dayOverrides[parentEditDay] && typeof state.dayOverrides[parentEditDay][k] === 'boolean'
+                ? state.dayOverrides[parentEditDay][k]
+                : !!state.enabled[k]);
+            return `<label class="flex items-center gap-2 p-2.5 rounded-xl border bg-slate-50 cursor-pointer hover:bg-indigo-50 transition"><input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleModule('${k}', this.checked)" /><span class="font-bold capitalize text-sm">${k}</span></label>`;
+          })
           .join('');
 
         document.getElementById('app').innerHTML = `
@@ -1175,6 +1276,7 @@
                 <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">⚡ Quick Day Presets</div>
                 <div class="flex flex-wrap gap-2">
                   <button class="chip" onclick="applyPreset('normal')">🌟 Normal Day</button>
+                  <button class="chip" onclick="applyPreset('weekday')">📅 Weekday Core (Reduced)</button>
                   <button class="chip" onclick="applyPreset('busy')">⏱️ Busy Day (Core Only)</button>
                   <button class="chip" onclick="applyPreset('academic')">📚 Academic Focus</button>
                   <button class="chip" onclick="applyPreset('weekend')">🎨 Weekend Fun</button>
@@ -1240,7 +1342,9 @@
 
               <!-- Module Toggles -->
               <div class="space-y-2">
-                <div class="font-extrabold text-slate-800">🧩 Enabled Home Tiles (Unchecked tiles are hidden & excluded from daily bonus)</div>
+                <div class="font-extrabold text-slate-800">🧩 Enabled Home Tiles (Customize for All Days or Specific Weekdays)</div>
+                <div class="flex flex-wrap gap-1.5">${weekChips}</div>
+                <div class="text-xs text-slate-600">${parentEditDay === 'ALL' ? 'Editing default tiles for every day.' : `Editing custom schedule for <b>${parentEditDay}</b> only.`}</div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">${toggles}</div>
               </div>
 
@@ -1255,8 +1359,46 @@
       }
 
       function toggleModule(k, val) {
-        state.enabled[k] = !!val;
+        if (parentEditDay === 'ALL') {
+          state.enabled[k] = !!val;
+        } else {
+          if (!state.dayOverrides[parentEditDay]) state.dayOverrides[parentEditDay] = {};
+          state.dayOverrides[parentEditDay][k] = !!val;
+        }
         saveState();
+      }
+      function setAllModules(val) {
+        if (parentEditDay === 'ALL') {
+          Object.keys(state.enabled).forEach((k) => { state.enabled[k] = val; });
+        } else {
+          if (!state.dayOverrides[parentEditDay]) state.dayOverrides[parentEditDay] = {};
+          Object.keys(state.enabled).forEach((k) => { state.dayOverrides[parentEditDay][k] = val; });
+        }
+        saveState();
+        renderParentPortal();
+      }
+      function applyPreset(name) {
+        const allOff = {};
+        Object.keys(state.enabled).forEach((k) => { allOff[k] = false; });
+        if (name === 'normal') {
+          Object.assign(allOff, { math: true, tables: true, brain: true, spelling: true, spanish: true, cogat: true, staar: true, science: true, speech: true, yoga: true, taekwondo: true, music: true, art: true, abacus: true, story: true, dance: true });
+        } else if (name === 'weekday') {
+          Object.assign(allOff, { math: true, tables: true, spelling: true, story: true, abacus: true });
+        } else if (name === 'busy') {
+          Object.assign(allOff, { math: true, tables: true, spelling: true });
+        } else if (name === 'academic') {
+          Object.assign(allOff, { math: true, tables: true, brain: true, spelling: true, cogat: true, staar: true, science: true, abacus: true, story: true });
+        } else if (name === 'weekend') {
+          Object.assign(allOff, { spanish: true, science: true, art: true, music: true, yoga: true, taekwondo: true, speech: true, story: true, dance: true });
+        }
+        if (parentEditDay === 'ALL') {
+          state.enabled = allOff;
+        } else {
+          state.dayOverrides[parentEditDay] = allOff;
+        }
+        saveState();
+        renderParentPortal();
+        toast(`Applied "${name}" preset${parentEditDay === 'ALL' ? '' : ' for ' + parentEditDay}!`);
       }
       function setAllModules(val) {
         Object.keys(state.enabled).forEach((k) => { state.enabled[k] = val; });
@@ -1407,6 +1549,7 @@
         openParentPortal,
         submitParentPin,
         renderParentPortal,
+        setParentEditDay,
         toggleModule,
         setAllModules,
         applyPreset,
