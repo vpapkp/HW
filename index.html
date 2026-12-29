@@ -1009,24 +1009,20 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <button class="chip" onclick="renderHome()">← Home</button>
               <div class="flex flex-wrap gap-2">
-                <button class="chip" onclick="openSpellingImport()">📥 Import 600-Word List</button>
+                <button class="chip" onclick="renderAllSpellingWords()">📚 Show All ${totalBank} Words</button>
                 <button class="btn-primary px-4 py-2 rounded-xl font-extrabold" onclick="startSpellingTest()">🎲 Start 25-Word Test</button>
               </div>
             </div>
             <div class="card">
               <h2 class="text-2xl font-black">🔤 UIL Spelling — 25 Daily Words</h2>
-              <p class="text-sm text-slate-600 mb-3">
-                ${rec && rec.done ? `✅ Latest Test: <b>${rec.score}/${rec.total}</b> • ` : ''}
-                Rotating 25 words/day from <b>${totalBank}</b> loaded words. Tap any card to hear it!
-              </p>
+              <p class="text-sm text-slate-600 mb-3">${rec && rec.done ? `Latest Test: <b>${rec.score}/${rec.total}</b>` : `Rotating daily set from your <b>${totalBank}-word</b> bank. Tap any word to hear it aloud!`}</p>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                ${words.map((w, i) => `<button class="tile py-2.5" onclick="speakText('${w.word.replace(/'/g, '')}','en-US')">
+                ${words.map((w) => `<button class="tile py-2.5 px-3" onclick="speakText('${w.word.replace(/'/g, '')}','en-US')">
                   <div class="flex justify-between items-center">
-                    <span class="font-black text-indigo-700">${i + 1}. ${w.word}</span>
-                    <span class="text-xs text-slate-500">🔊</span>
+                    <span class="font-black text-indigo-700">${w.word}</span>
+                    <span class="text-xs text-slate-500">🔊 ${w.syl}</span>
                   </div>
-                  <div class="text-xs text-slate-500">${w.syl} • <i>${w.pos}</i></div>
-                  <div class="text-xs text-slate-700 mt-0.5">${w.def}</div>
+                  <div class="text-xs text-slate-600 mt-0.5 truncate">${w.def}</div>
                 </button>`).join('')}
               </div>
             </div>
@@ -1034,39 +1030,57 @@
         `;
       }
 
-      function openSpellingImport() {
+      function renderAllSpellingWords(filterText) {
+        const pool = DEFAULT_UIL_WORDS;
+        const q = (filterText || '').trim().toLowerCase();
+        const filtered = q
+          ? pool.filter((w) => w.word.toLowerCase().includes(q) || w.syl.toLowerCase().includes(q))
+          : pool;
+
         document.getElementById('app').innerHTML = `
-          <div class="max-w-2xl mx-auto p-4 sm:p-6 space-y-4">
-            <button class="chip" onclick="renderSpellingHub()">← Spelling</button>
+          <div class="max-w-6xl mx-auto p-4 sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button class="chip" onclick="renderSpellingHub()">← Daily 25 Words</button>
+              <button class="btn-primary px-4 py-2 rounded-xl font-extrabold" onclick="startSpellingTest()">🎲 Start 25-Word Test</button>
+            </div>
             <div class="card space-y-3">
-              <h2 class="text-xl font-black">📥 Import Custom 600-Word UIL List</h2>
-              <p class="text-sm text-slate-600">Paste your words below (one per line or comma-separated). It will save in localStorage and rotate 25 unique words daily.</p>
-              <textarea id="spellImportBox" rows="10" placeholder="accommodate&#10;achievement&#10;adventure..." class="w-full p-3 rounded-xl border-2 border-indigo-200 text-sm">${(state.customSpellingWords || []).join('\n')}</textarea>
-              <div class="flex flex-wrap gap-2">
-                <button class="btn-primary flex-1 py-2.5 rounded-xl font-extrabold" onclick="saveImportedSpelling()">💾 Save Word List</button>
-                <button class="chip" onclick="clearImportedSpelling()">Reset to Built-in</button>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-2xl font-black">📚 Full 600-Word UIL List</h2>
+                  <p class="text-sm text-slate-600">Showing <b>${filtered.length}</b> of <b>${pool.length}</b> words. Tap any word to hear it pronounced.</p>
+                </div>
+                <input id="allSpellSearch" type="text" value="${(filterText || '').replace(/"/g, '&quot;')}" placeholder="Search word or #..."
+                  class="w-full sm:w-64 px-3 py-2 rounded-xl border-2 border-indigo-200 focus:outline-none focus:border-indigo-500 text-sm font-semibold"
+                  oninput="filterAllSpellingWords(this.value)" />
+              </div>
+              <div id="allSpellGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+                ${filtered.map((w) => `<button class="tile py-2 px-3" onclick="speakText('${w.word.replace(/'/g, '')}','en-US')">
+                  <div class="flex justify-between items-center gap-1">
+                    <span class="font-extrabold text-indigo-700 text-sm truncate">${w.word}</span>
+                    <span class="text-xs text-slate-400">🔊</span>
+                  </div>
+                  <div class="text-[11px] text-slate-500">${w.syl}</div>
+                </button>`).join('')}
               </div>
             </div>
           </div>
         `;
       }
 
-      function saveImportedSpelling() {
-        const box = document.getElementById('spellImportBox');
-        if (!box) return;
-        const list = box.value.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
-        if (list.length < 25) { toast('Please paste at least 25 words.'); return; }
-        state.customSpellingWords = list;
-        saveState();
-        toast(`✅ Saved ${list.length} custom spelling words!`);
-        renderSpellingHub();
-      }
-
-      function clearImportedSpelling() {
-        state.customSpellingWords = [];
-        saveState();
-        toast('Reset to built-in UIL word bank.');
-        renderSpellingHub();
+      function filterAllSpellingWords(val) {
+        const q = (val || '').trim().toLowerCase();
+        const filtered = q
+          ? DEFAULT_UIL_WORDS.filter((w) => w.word.toLowerCase().includes(q) || w.syl.toLowerCase().includes(q))
+          : DEFAULT_UIL_WORDS;
+        const grid = document.getElementById('allSpellGrid');
+        if (!grid) return;
+        grid.innerHTML = filtered.map((w) => `<button class="tile py-2 px-3" onclick="speakText('${w.word.replace(/'/g, '')}','en-US')">
+          <div class="flex justify-between items-center gap-1">
+            <span class="font-extrabold text-indigo-700 text-sm truncate">${w.word}</span>
+            <span class="text-xs text-slate-400">🔊</span>
+          </div>
+          <div class="text-[11px] text-slate-500">${w.syl}</div>
+        </button>`).join('');
       }
 
       let spellSession = null;
@@ -2305,9 +2319,8 @@
         startRandomTablesTest,
         submitRandomTable,
         renderSpellingHub,
-        openSpellingImport,
-        saveImportedSpelling,
-        clearImportedSpelling,
+        renderAllSpellingWords,
+        filterAllSpellingWords,
         startSpellingTest,
         submitSpellingAnswer,
         startCogatTest,
